@@ -320,7 +320,7 @@ map = L.map('map', {
   maxBounds: bounds,
   maxBoundsViscosity: 1
 });
-const usesStreetIllustration = illustrationURL === 'map-portrait.svg';
+const usesStreetIllustration = illustrationURL.split('?')[0] === 'map-portrait.svg';
 L.imageOverlay(illustrationURL, bounds, {
   attribution: usesStreetIllustration ? '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' : ''
 }).addTo(map);

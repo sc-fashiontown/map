@@ -57,20 +57,24 @@
   #appRoot{display:none;}
 
   #mapPickWrap{
-    position:relative;max-width:480px;margin:0 auto;border:1px solid var(--line);border-radius:10px;
-    overflow:hidden;cursor:crosshair;user-select:none;
+    max-width:760px;max-height:min(68dvh,680px);margin:0 auto;
+    border:1px solid var(--line);border-radius:10px;overflow:auto;background:var(--paper);
   }
-  #mapPickImg{display:block;width:100%;height:auto;}
+  #mapPickStage{
+    position:relative;width:calc(100% * var(--picker-zoom,1));overflow:hidden;
+    cursor:crosshair;user-select:none;
+  }
+  #mapPickPlane{position:absolute;}
+  #mapPickImg{display:block;width:100%;height:100%;pointer-events:none;}
   #mapPickDots{position:absolute;inset:0;pointer-events:none;}
   .map-dot{
     position:absolute;width:12px;height:12px;border-radius:50%;border:2px solid #fff;
     box-shadow:0 1px 3px rgba(0,0,0,.4);transform:translate(-50%,-50%);
   }
   .map-dot.target{width:18px;height:18px;border-color:var(--ink);box-shadow:0 0 0 3px rgba(43,38,32,.35);}
-  #mapPickCoord{
-    position:absolute;top:8px;left:8px;background:rgba(43,38,32,.75);color:#fff;font-size:11px;
-    padding:3px 8px;border-radius:6px;pointer-events:none;display:none;
-  }
+  .map-pick-controls{max-width:760px;margin:0 auto 8px;}
+  .map-pick-controls button{min-height:40px;}
+  #mapPickCoord{margin-left:auto;font-variant-numeric:tabular-nums;}
   .img-cell{display:flex;align-items:center;gap:6px;min-width:0;}
   .img-cell img.thumb{width:36px;height:36px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none;}
   .img-cell input[type=file]{font-size:11px;flex:1;min-width:0;}
@@ -153,10 +157,19 @@
         <span id="pinHint" class="hint">점포 목록에서 "여기로" 버튼을 누르면 이 지도에서 위치를 클릭해 옮길 수 있습니다.</span>
       </div>
     </div>
-    <div id="mapPickWrap">
-      <img id="mapPickImg" alt="지도">
-      <div id="mapPickDots"></div>
-      <div id="mapPickCoord"></div>
+    <div class="row map-pick-controls">
+      <button type="button" class="btn-ghost" id="mapPickZoomOut" aria-label="좌표 지도 축소">−</button>
+      <button type="button" class="btn-ghost" id="mapPickZoomIn" aria-label="좌표 지도 확대">+</button>
+      <button type="button" class="btn-ghost" id="mapPickReset">패션타운 보기</button>
+      <span id="mapPickCoord" class="hint"></span>
+    </div>
+    <div id="mapPickWrap" tabindex="0" role="region" aria-label="패션타운 좌표 입력 지도">
+      <div id="mapPickStage">
+        <div id="mapPickPlane">
+          <img id="mapPickImg" alt="패션타운 지도" draggable="false">
+          <div id="mapPickDots"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -231,12 +244,6 @@ async function tryAuth(){
 authBtn.onclick = tryAuth;
 authInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryAuth(); });
 
-if (sessionStorage.getItem('sc_admin_authed') === '1') {
-  unlockApp();
-} else {
-  authInput.focus();
-}
-
 const STATUS_EL = document.getElementById('status');
 function setStatus(msg, cls){
   STATUS_EL.textContent = msg;
@@ -306,6 +313,7 @@ async function loadData(){
 
 function render(){
   mapPickImg.src = data.illustrationURL || "map-illustration.png";
+  setupMapPicker();
   renderCats();
   renderStores();
 }
@@ -433,7 +441,7 @@ function renderStores(){
         : `"${data.stores[idx].name}" 위치를 아래 지도에서 클릭하세요.`;
       renderStores();
       if (pinTargetIdx !== null) {
-        document.getElementById('mapPickWrap').scrollIntoView({behavior:'smooth', block:'center'});
+        jumpToMapPicker();
       }
     };
   });
@@ -445,10 +453,73 @@ function renderStores(){
 ========================================================= */
 let pinTargetIdx = null; // null이면 지도 클릭이 무시됨 ("여기로" 버튼으로 활성화)
 const mapPickWrap = document.getElementById('mapPickWrap');
+const mapPickStage = document.getElementById('mapPickStage');
+const mapPickPlane = document.getElementById('mapPickPlane');
 const mapPickImg = document.getElementById('mapPickImg');
 const mapPickDots = document.getElementById('mapPickDots');
 const mapPickCoord = document.getElementById('mapPickCoord');
 const pinHintEl = document.getElementById('pinHint');
+const pickerZoomIn = document.getElementById('mapPickZoomIn');
+const pickerZoomOut = document.getElementById('mapPickZoomOut');
+let pickerCrop;
+let pickerZoom = 1;
+
+function setupMapPicker(){
+  const {w,h} = data.imageSize;
+  pickerCrop = data.illustrationURL?.split('?')[0] === 'map-portrait.svg' && w === 1120 && h === 2110
+    ? {left:500,top:610,width:235,height:455}
+    : {left:0,top:0,width:w,height:h};
+  const {left,top,width,height} = pickerCrop;
+  mapPickStage.style.aspectRatio = `${width} / ${height}`;
+  Object.assign(mapPickPlane.style,{
+    left:`${-left / width * 100}%`,
+    top:`${-top / height * 100}%`,
+    width:`${w / width * 100}%`,
+    height:`${h / height * 100}%`
+  });
+  setPickerZoom(1);
+}
+
+function pickerCenter(){
+  const {left,top,width,height} = pickerCrop;
+  return {x:left + width/2,y:top + height/2};
+}
+
+function centerMapPicker(point){
+  const {left,top,width,height} = pickerCrop;
+  mapPickWrap.scrollLeft = (point.x - left) / width * mapPickStage.offsetWidth - mapPickWrap.clientWidth/2;
+  mapPickWrap.scrollTop = (point.y - top) / height * mapPickStage.offsetHeight - mapPickWrap.clientHeight/2;
+}
+
+function setPickerZoom(value, point = pickerCenter()){
+  pickerZoom = Math.max(1,Math.min(3,value));
+  mapPickStage.style.setProperty('--picker-zoom',pickerZoom);
+  pickerZoomIn.disabled = pickerZoom >= 3;
+  pickerZoomOut.disabled = pickerZoom <= 1;
+  centerMapPicker(point);
+}
+
+function zoomMapPicker(factor){
+  if (!pickerCrop) return;
+  const {left,top,width,height} = pickerCrop;
+  const point = {
+    x:left + (mapPickWrap.scrollLeft + mapPickWrap.clientWidth/2) / mapPickStage.offsetWidth * width,
+    y:top + (mapPickWrap.scrollTop + mapPickWrap.clientHeight/2) / mapPickStage.offsetHeight * height
+  };
+  setPickerZoom(pickerZoom * factor,point);
+}
+
+function jumpToMapPicker(){
+  const store = data.stores[pinTargetIdx];
+  centerMapPicker(Number.isFinite(store?.x) && Number.isFinite(store?.y) ? store : pickerCenter());
+  mapPickWrap.scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+pickerZoomIn.onclick = () => zoomMapPicker(1.35);
+pickerZoomOut.onclick = () => zoomMapPicker(1/1.35);
+document.getElementById('mapPickReset').onclick = () => {
+  if (pickerCrop) setPickerZoom(1);
+};
 
 function renderMapDots(){
   if (!data) return;
@@ -466,25 +537,28 @@ function renderMapDots(){
   });
 }
 
-mapPickWrap.addEventListener('mousemove', (e) => {
-  if (!data) return;
-  const rect = mapPickImg.getBoundingClientRect();
-  const x = Math.round((e.clientX - rect.left) / rect.width * data.imageSize.w);
-  const y = Math.round((e.clientY - rect.top) / rect.height * data.imageSize.h);
-  mapPickCoord.textContent = `X:${x} Y:${y}`;
-  mapPickCoord.style.display = 'block';
-});
-mapPickWrap.addEventListener('mouseleave', () => { mapPickCoord.style.display = 'none'; });
+function mapPickPosition(event){
+  const rect = mapPickPlane.getBoundingClientRect();
+  return {
+    x:Math.round((event.clientX - rect.left) / rect.width * data.imageSize.w),
+    y:Math.round((event.clientY - rect.top) / rect.height * data.imageSize.h)
+  };
+}
 
-mapPickWrap.addEventListener('click', (e) => {
-  if (!data) return;
+mapPickStage.addEventListener('mousemove', (e) => {
+  if (!pickerCrop) return;
+  const {x,y} = mapPickPosition(e);
+  mapPickCoord.textContent = `X:${x} Y:${y}`;
+});
+mapPickStage.addEventListener('mouseleave', () => { mapPickCoord.textContent = ''; });
+
+mapPickStage.addEventListener('click', (e) => {
+  if (!pickerCrop || !mapPickImg.naturalWidth) return;
   if (pinTargetIdx === null || !data.stores[pinTargetIdx]) {
     pinHintEl.textContent = '먼저 점포 목록에서 "여기로" 버튼을 눌러 옮길 점포를 선택하세요.';
     return;
   }
-  const rect = mapPickImg.getBoundingClientRect();
-  const x = Math.round((e.clientX - rect.left) / rect.width * data.imageSize.w);
-  const y = Math.round((e.clientY - rect.top) / rect.height * data.imageSize.h);
+  const {x,y} = mapPickPosition(e);
   const store = data.stores[pinTargetIdx];
   store.x = x; store.y = y;
   delete store.positionSource;
@@ -494,19 +568,21 @@ mapPickWrap.addEventListener('click', (e) => {
 });
 
 document.getElementById('addBtn').onclick = () => {
+  if (!pickerCrop) return;
   const idx = data.stores.length;
+  const {x,y} = pickerCenter();
   data.stores.push({
     id: 'store-' + Date.now(),
     name: '새 점포',
     cat: data.categories[0] ? data.categories[0].id : '',
-    x: Math.round(data.imageSize.w/2), y: Math.round(data.imageSize.h/2),
+    x: Math.round(x), y: Math.round(y),
     phone: '', description: '', image: '', naverUrl: '#'
   });
   pinTargetIdx = idx;
   pinHintEl.textContent = '"새 점포" 위치를 아래 지도에서 클릭하세요.';
   renderStores();
   tbody.lastElementChild && tbody.lastElementChild.querySelector('input').focus();
-  document.getElementById('mapPickWrap').scrollIntoView({behavior:'smooth', block:'center'});
+  jumpToMapPicker();
 };
 
 /* =========================================================
@@ -620,6 +696,11 @@ document.getElementById('saveBtn').onclick = async () => {
     setStatus('저장 실패: ' + err.message, 'err');
   }
 };
+if (sessionStorage.getItem('sc_admin_authed') === '1') {
+  unlockApp();
+} else {
+  authInput.focus();
+}
 </script>
 </body>
 </html>

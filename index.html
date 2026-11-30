@@ -51,7 +51,18 @@
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--paper);color:var(--ink);overscroll-behavior:none;}
-  #app{position:relative;width:100vw;height:100vh;overflow:hidden;}
+  #app{
+    --app-height:100vh;
+    --visible-height:min(var(--app-height),var(--visual-viewport-height,var(--app-height)));
+    position:relative;width:100%;height:var(--visible-height);overflow:hidden;
+  }
+  @supports (height:100dvh){
+    #app{--app-height:100dvh;}
+  }
+  #app dialog{
+    position:fixed;inset:calc(var(--visible-height) / 2) 0 auto;
+    margin:0 auto;transform:translateY(-50%);
+  }
 
   /* ---------- 상단 검색/필터 ---------- */
   #topbar{
@@ -111,7 +122,7 @@
   #map{position:absolute;inset:0;background:#eee9dc;}
   .leaflet-control-zoom{display:none;} /* 커스텀 줌 버튼 사용 */
   #zoomCtrl{
-    position:absolute;right:12px;bottom:calc(30px + env(safe-area-inset-bottom));z-index:900;
+    position:absolute;right:12px;bottom:calc(30px + env(safe-area-inset-bottom, 0px));z-index:900;
     display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);
     border-radius:12px;overflow:hidden;box-shadow:var(--shadow);
   }
@@ -154,11 +165,11 @@
     background:var(--card);border-radius:20px 20px 0 0;
     box-shadow:0 -10px 30px rgba(0,0,0,0.25);
     transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);
-    max-height:72vh;display:flex;flex-direction:column;
+    max-height:calc(var(--visible-height) * .72);display:flex;flex-direction:column;
   }
   #sheet.show{transform:translateY(0);}
   .sheet-handle{width:36px;height:4px;background:var(--line);border-radius:2px;margin:10px auto 4px;flex:none;}
-  .sheet-body{overflow-y:auto;padding:6px 20px 24px;}
+  .sheet-body{min-height:0;overflow-y:auto;padding:6px 20px calc(24px + env(safe-area-inset-bottom, 0px));}
   .sheet-top{display:flex;gap:12px;align-items:flex-start;margin-top:6px;}
   .sheet-photo{
     flex:3 1 0;aspect-ratio:1/1;border-radius:14px;overflow:hidden;
@@ -183,7 +194,7 @@
   .sheet-share{display:inline-flex;align-items:center;gap:6px;margin-top:8px;min-height:36px;padding:6px 10px;}
   .sheet-share svg{width:16px;height:16px;}
   #storeShare{
-    box-sizing:border-box;width:min(420px,calc(100% - 32px));max-width:none;
+    box-sizing:border-box;width:min(420px,calc(100% - 32px));max-width:none;max-height:calc(var(--visible-height) - 24px);
     border:1px solid var(--line);border-radius:18px;padding:18px;
     background:var(--card);color:var(--ink);box-shadow:var(--shadow);
   }
@@ -208,7 +219,7 @@
   }
   #browseStores,#directoryClose{border:1px solid var(--line);border-radius:8px;padding:7px 12px;background:var(--card);color:var(--ink);cursor:pointer}
   #browseStores{margin-top:6px}
-  #directory{width:min(92vw,480px);max-height:74vh;border:0;border-radius:16px;padding:0;color:var(--ink);background:var(--card)}
+  #directory{width:min(92vw,480px);max-height:calc(var(--visible-height) * .74);border:0;border-radius:16px;padding:0;color:var(--ink);background:var(--card)}
   #directory::backdrop{background:#231f1aaa}
   #directory header{position:sticky;top:0;background:var(--card);padding:14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
   #directoryItems button{display:block;width:100%;padding:12px 16px;text-align:left;color:inherit;background:transparent;border:0;border-bottom:1px solid var(--line);cursor:pointer}
@@ -226,7 +237,7 @@
   #photoViewer{
     --photo-controls:76px;
     width:min(960px,calc(100% - 24px));max-width:none;max-height:none;
-    border:0;margin:auto;padding:0;background:transparent;overflow:visible;
+    border:0;padding:0;background:transparent;max-height:calc(var(--visible-height) - 24px);overflow:auto;
   }
   #photoViewer.has-gallery{--photo-controls:128px}
   #photoViewer::backdrop{background:#1c1917f5}
@@ -237,8 +248,8 @@
   }
   #photoViewerClose{display:block;margin:0 0 8px auto}
   #photoViewerImage{
-    display:block;max-width:100%;max-height:calc(100vh - var(--photo-controls));
-    max-height:calc(100dvh - var(--photo-controls));margin:0 auto;border-radius:8px;object-fit:contain;
+    display:block;max-width:100%;max-height:max(0px,calc(var(--visible-height) - var(--photo-controls)));
+    margin:0 auto;border-radius:8px;object-fit:contain;
   }
   #photoViewer.has-gallery #photoViewerImage{touch-action:pan-y pinch-zoom}
   #photoViewerNav:not([hidden]){
@@ -317,6 +328,18 @@
 let CATS, catMap, IMG_W, IMG_H, STORES, illustrationURL;
 let map, markers = {};
 
+const app = document.getElementById('app');
+const visualViewport = window.visualViewport;
+function updateVisibleHeight(){
+  if (visualViewport.scale === 1) {
+    app.style.setProperty('--visual-viewport-height', Math.floor(visualViewport.height) + 'px');
+  }
+}
+if (visualViewport) {
+  updateVisibleHeight();
+  visualViewport.addEventListener('resize', updateVisibleHeight);
+}
+
 fetch('data.json?_=' + Date.now())
   .then(res => res.json())
   .then(data => {
@@ -350,6 +373,10 @@ map = L.map('map', {
   maxBounds: bounds,
   maxBoundsViscosity: 1
 });
+if (window.ResizeObserver) {
+  const mapResizeObserver = new ResizeObserver(() => map.invalidateSize({debounceMoveend:true}));
+  mapResizeObserver.observe(map.getContainer());
+}
 const usesStreetIllustration = illustrationURL.split('?')[0] === 'map-portrait.svg';
 L.imageOverlay(illustrationURL, bounds, {
   attribution: usesStreetIllustration ? '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' : ''

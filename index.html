@@ -562,7 +562,10 @@ function focusStore(id){
   map.flyTo(toLatLng(store.x, store.y), Math.max(map.getZoom(), 1.5), {duration:0.6});
 }
 
-function selectStore(id, doFocus){
+function selectStore(id, doFocus, recordHistory = true){
+  if (recordHistory && selectedId !== id) {
+    saveMapScreen({storeId:id}, selectedId ? 'replaceState' : 'pushState');
+  }
   if(selectedId){
     const prevEl = document.getElementById('pin-'+selectedId);
     if(prevEl) prevEl.classList.remove('selected');
@@ -585,6 +588,17 @@ const photoViewerCount = document.getElementById('photoViewerCount');
 let viewerPhotos = [];
 let viewerIndex = 0;
 let swipeStart = null;
+let backPending = false;
+
+function saveMapScreen(screen, method, url = location.href){
+  history[method]({...history.state, sincheonMapScreen:screen}, '', url);
+}
+
+function backFromOverlay(){
+  if (backPending) return;
+  backPending = true;
+  history.back();
+}
 
 function showViewerPhoto(index){
   viewerIndex = (index + viewerPhotos.length) % viewerPhotos.length;
@@ -592,18 +606,34 @@ function showViewerPhoto(index){
   photoViewerImage.src = photo.currentSrc || photo.src;
   photoViewerImage.alt = photo.alt;
   photoViewerCount.textContent = `${viewerIndex+1} / ${viewerPhotos.length}`;
+  const screen = history.state?.sincheonMapScreen;
+  if (photoViewer.open && Number.isInteger(screen?.photoIndex) && screen.photoIndex !== viewerIndex) {
+    saveMapScreen({...screen, photoIndex:viewerIndex}, 'replaceState');
+  }
+}
+
+function openViewer(index){
+  viewerPhotos = [...sheetBody.querySelectorAll('.photo-trigger img')];
+  if (!viewerPhotos[index]) return;
+  photoViewerNav.hidden = viewerPhotos.length < 2;
+  photoViewer.classList.toggle('has-gallery', !photoViewerNav.hidden);
+  showViewerPhoto(index);
+  if (!photoViewer.open) photoViewer.showModal();
 }
 
 sheetBody.addEventListener('click', event => {
   const thumbnail = event.target.closest('.photo-trigger')?.querySelector('img');
   if (!thumbnail || photoViewer.open) return;
-  viewerPhotos = [...sheetBody.querySelectorAll('.photo-trigger img')];
-  photoViewerNav.hidden = viewerPhotos.length < 2;
-  photoViewer.classList.toggle('has-gallery', !photoViewerNav.hidden);
-  showViewerPhoto(viewerPhotos.indexOf(thumbnail));
-  photoViewer.showModal();
+  const index = [...sheetBody.querySelectorAll('.photo-trigger img')].indexOf(thumbnail);
+  if (index < 0) return;
+  saveMapScreen({storeId:selectedId, photoIndex:index}, 'pushState');
+  openViewer(index);
 });
-document.getElementById('photoViewerClose').onclick = () => photoViewer.close();
+document.getElementById('photoViewerClose').onclick = backFromOverlay;
+photoViewer.addEventListener('cancel', event => {
+  event.preventDefault();
+  backFromOverlay();
+});
 document.getElementById('photoPrev').onclick = () => showViewerPhoto(viewerIndex - 1);
 document.getElementById('photoNext').onclick = () => showViewerPhoto(viewerIndex + 1);
 photoViewer.addEventListener('keydown', event => {
@@ -626,14 +656,17 @@ photoViewerImage.addEventListener('pointerup', event => {
 });
 photoViewerImage.addEventListener('pointercancel', () => { swipeStart = null; });
 photoViewer.addEventListener('click', event => {
-  if (event.target === photoViewer) photoViewer.close();
+  if (event.target === photoViewer) backFromOverlay();
 });
-photoViewer.addEventListener('close', () => {
+
+function hideViewer(){
+  if (!photoViewer.open) return;
+  photoViewer.close();
   swipeStart = null;
   viewerPhotos = [];
   photoViewerImage.removeAttribute('src');
   photoViewerImage.alt = '';
-});
+}
 
 function escapeText(value){
   return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')
@@ -686,8 +719,8 @@ function closeSheetFn(){
   selectedId = null;
   arrangePinLabels();
 }
-document.getElementById('closeSheet').onclick = closeSheetFn;
-sheetBackdrop.onclick = closeSheetFn;
+document.getElementById('closeSheet').onclick = backFromOverlay;
+sheetBackdrop.onclick = backFromOverlay;
 
 const directory = document.getElementById('directory');
 document.getElementById('directoryClose').onclick = () => directory.close();
@@ -723,8 +756,37 @@ map.on('moveend resize', arrangePinLabels);
 const urlParams = new URLSearchParams(location.search);
 const shortId = urlParams.get('s');
 const requestedStoreId = shortId !== null ? ('store-' + shortId) : urlParams.get('store');
-if (requestedStoreId && STORES.some(s => s.id === requestedStoreId)) {
-  selectStore(requestedStoreId, true);
+
+function restoreMapScreen(screen){
+  const storeId = screen?.storeId;
+  const wantsPhoto = Number.isInteger(screen?.photoIndex);
+  if (!wantsPhoto || storeId !== selectedId) hideViewer();
+  if (!STORES.some(store => store.id === storeId)) {
+    if (selectedId) closeSheetFn();
+    return;
+  }
+  if (storeId !== selectedId) selectStore(storeId, true, false);
+  if (wantsPhoto) openViewer(screen.photoIndex);
+}
+
+window.addEventListener('popstate', event => {
+  backPending = false;
+  restoreMapScreen(event.state?.sincheonMapScreen);
+});
+
+const savedScreen = history.state?.sincheonMapScreen;
+if (savedScreen) {
+  restoreMapScreen(savedScreen);
+} else if (STORES.some(store => store.id === requestedStoreId)) {
+  const storeUrl = location.href;
+  const mapUrl = new URL(storeUrl);
+  mapUrl.searchParams.delete('s');
+  mapUrl.searchParams.delete('store');
+  saveMapScreen({}, 'replaceState', mapUrl);
+  saveMapScreen({storeId:requestedStoreId}, 'pushState', storeUrl);
+  restoreMapScreen(history.state.sincheonMapScreen);
+} else {
+  saveMapScreen({}, 'replaceState');
 }
 
 } // end init()

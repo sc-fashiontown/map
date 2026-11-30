@@ -169,7 +169,7 @@
   .sheet-main{flex:7 1 0;min-width:0;}
   .sheet-cat{font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:2px;}
   .sheet-name{font-size:19px;font-weight:800;color:var(--ink);line-height:1.3;}
-  .sheet-desc{margin-top:12px;font-size:13px;color:var(--ink-soft);line-height:1.6;}
+  .sheet-desc{margin-top:12px;font-size:13px;color:var(--ink-soft);line-height:1.6;white-space:pre-line;}
   .sheet-info{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;}
   .info-row{display:flex;gap:10px;font-size:14px;color:var(--ink);padding:6px 0;align-items:flex-start;}
   .info-row .k{flex:none;width:64px;color:var(--ink-soft);font-weight:600;}
@@ -434,6 +434,11 @@ function arrangePinLabels(){
   }
 }
 
+function matchesStoreQuery(store, query){
+  return [store.name,store.catLabel,...(store.aliases || [])]
+    .some(value => value.toLowerCase().includes(query));
+}
+
 function applyFilter(){
   const q = searchInput.value.trim().toLowerCase();
   clearBtn.style.display = q ? 'block' : 'none';
@@ -441,7 +446,7 @@ function applyFilter(){
   let visibleCount = 0;
   STORES.forEach(store=>{
     const matchesCat = !activeCat || store.cat===activeCat;
-    const matchesQuery = !q || store.name.toLowerCase().includes(q) || store.catLabel.toLowerCase().includes(q);
+    const matchesQuery = matchesStoreQuery(store,q);
     const visible = matchesCat && matchesQuery;
     const pinEl = document.getElementById('pin-'+store.id);
     if(pinEl){ pinEl.style.display = visible ? 'flex' : 'none'; }
@@ -456,7 +461,7 @@ function applyFilter(){
   if(q && visibleCount>=1){
     const first = STORES.find(s=>{
       const matchesCat = !activeCat || s.cat===activeCat;
-      const matchesQuery = s.name.toLowerCase().includes(q) || s.catLabel.toLowerCase().includes(q);
+      const matchesQuery = matchesStoreQuery(s,q);
       return matchesCat && matchesQuery;
     });
     if(first) focusStore(first.id);
@@ -480,7 +485,7 @@ function renderAutocomplete(){
 
   acItems = STORES.filter(s=>{
     const matchesCat = !activeCat || s.cat===activeCat;
-    const matchesQuery = s.name.toLowerCase().includes(q) || s.catLabel.toLowerCase().includes(q);
+    const matchesQuery = matchesStoreQuery(s,q);
     return matchesCat && matchesQuery;
   }).slice(0, 8);
 
@@ -630,6 +635,11 @@ photoViewer.addEventListener('close', () => {
   photoViewerImage.alt = '';
 });
 
+function escapeText(value){
+  return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')
+    .replaceAll('>','&gt;').replaceAll('"','&quot;');
+}
+
 function openSheet(id){
   const store = STORES.find(s=>s.id===id);
   if(!store) return;
@@ -648,10 +658,10 @@ function openSheet(id){
         <div class="sheet-name">${store.name}</div>
       </div>
     </div>
-    ${store.description ? `<div class="sheet-desc">${store.description}</div>` : ''}
+    ${store.description ? `<div class="sheet-desc">${escapeText(store.description)}</div>` : ''}
     ${store.positionSource === 'address' ? '<div class="sheet-desc">지도 핀은 주소 기준 위치입니다.</div>' : ''}
     <div class="sheet-info">
-      ${[['주소',store.address],['영업시간',store.hours],['전화',store.phone]].filter(([,value])=>value).map(([label,value])=>`<div class="info-row"><div class="k">${label}</div><div>${value}</div></div>`).join('')}
+      ${[['주소',store.address],['판매 품목',store.products],['영업시간',store.hours],['휴무일',store.holiday],['전화',store.phone]].filter(([,value])=>value).map(([label,value])=>`<div class="info-row"><div class="k">${label}</div><div>${escapeText(value)}</div></div>`).join('')}
     </div>
     ${store.gallery?.length ? `<div class="store-gallery" aria-label="추가 매장 사진">${store.gallery.map((src,i)=>`
       <button type="button" class="photo-trigger" aria-label="추가 사진 ${i+1} 크게 보기">
@@ -688,7 +698,7 @@ browseStoresBtn.onclick = () => {
   list.replaceChildren();
   for (const store of STORES) {
     if (activeCat && store.cat !== activeCat) continue;
-    if (![store.name,store.catLabel].some(value => value.toLowerCase().includes(query))) continue;
+    if (!matchesStoreQuery(store,query)) continue;
     const row = document.createElement('button');
     row.textContent = store.name;
     const detail = document.createElement('small');

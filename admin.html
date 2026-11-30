@@ -92,6 +92,8 @@
   .store-line .f-naver{grid-column:span 6;}
   .store-line .f-address{grid-column:span 14;}
   .store-line .f-hours{grid-column:span 10;}
+  .store-line .f-products{grid-column:span 14;}
+  .store-line .f-holiday{grid-column:span 10;}
   .store-line .f-link{grid-column:span 19;color:var(--ink-soft);font-size:12px;}
   .store-line [data-copylink]{grid-column:span 5;}
   .store-line .btn-ghost, .store-line .btn-danger{padding:8px 6px;font-size:12px;white-space:nowrap;}
@@ -109,7 +111,7 @@
     .store-line [data-del]{grid-column:span 6;}
     .store-line .f-desc{grid-column:span 12;}
     .store-line .img-cell{grid-column:span 12;}
-    .store-line .f-naver,.store-line .f-address,.store-line .f-hours{grid-column:span 12;}
+    .store-line .f-naver,.store-line .f-address,.store-line .f-hours,.store-line .f-products,.store-line .f-holiday{grid-column:span 12;}
     .store-line .f-link{grid-column:span 8;}
     .store-line [data-copylink]{grid-column:span 4;}
   }
@@ -365,7 +367,7 @@ function renderStores(){
         <button class="btn-danger" data-del="${idx}">삭제</button>
       </div>
       <div class="store-line">
-        <input class="f-desc" data-idx="${idx}" data-f="description" value="${s.description||''}" placeholder="점포 설명">
+        <input class="f-desc" data-idx="${idx}" data-f="description" value="${escapeInput(s.description)}" placeholder="점포 설명">
         <div class="img-cell">
           <img class="thumb" data-thumb="${idx}" src="${s.image||''}" style="${s.image?'':'display:none'}">
           <input type="file" accept="image/*" data-imgidx="${idx}">
@@ -376,6 +378,10 @@ function renderStores(){
       <div class="store-line">
         <input class="f-address" data-idx="${idx}" data-f="address" value="${escapeInput(s.address)}" placeholder="도로명주소" aria-label="도로명주소">
         <input class="f-hours" data-idx="${idx}" data-f="hours" value="${escapeInput(s.hours)}" placeholder="영업시간" aria-label="영업시간">
+      </div>
+      <div class="store-line">
+        <input class="f-products" data-idx="${idx}" data-f="products" value="${escapeInput(s.products)}" placeholder="주요 판매 품목" aria-label="주요 판매 품목">
+        <input class="f-holiday" data-idx="${idx}" data-f="holiday" value="${escapeInput(s.holiday)}" placeholder="휴무일" aria-label="휴무일">
       </div>
       <div class="store-line">
         <input class="f-link" data-linkidx="${idx}" value="${storeLinkUrl(s.id)}" readonly>

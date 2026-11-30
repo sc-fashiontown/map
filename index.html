@@ -180,6 +180,23 @@
   }
   .btn-primary{background:var(--ink);color:var(--paper);}
   .btn-secondary{background:#efe7d5;color:var(--ink);}
+  .sheet-share{display:inline-flex;align-items:center;gap:6px;margin-top:8px;min-height:36px;padding:6px 10px;}
+  .sheet-share svg{width:16px;height:16px;}
+  #storeShare{
+    box-sizing:border-box;width:min(420px,calc(100% - 32px));max-width:none;
+    border:1px solid var(--line);border-radius:18px;padding:18px;
+    background:var(--card);color:var(--ink);box-shadow:var(--shadow);
+  }
+  #storeShare::backdrop{background:#231f1a99;}
+  .share-header{display:flex;justify-content:space-between;align-items:center;gap:12px;}
+  .share-header h2{font-size:17px;margin:0;}
+  .share-header button{flex:none;min-height:44px;padding:6px 12px;}
+  .share-url{box-sizing:border-box;width:100%;margin:12px 0;padding:10px;border:1px solid var(--line);
+    border-radius:10px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;}
+  .share-options{display:grid;gap:8px;}
+  .share-options .btn{min-height:44px;box-sizing:border-box;}
+  .share-options .share-kakao{background:#fee500;color:#282300;}
+  #shareStatus{display:block;margin-top:8px;color:var(--ink-soft);font-size:12px;line-height:1.5;}
   #closeSheet{
     position:absolute;top:10px;right:14px;border:none;background:none;font-size:20px;color:var(--ink-soft);cursor:pointer;
   }
@@ -268,6 +285,19 @@
     <div class="sheet-handle"></div>
     <div class="sheet-body" id="sheetBody"></div>
   </div>
+  <dialog id="storeShare" aria-labelledby="storeShareTitle">
+    <div class="share-header">
+      <h2 id="storeShareTitle">매장 소개 링크 공유</h2>
+      <button type="button" class="btn btn-secondary" id="closeStoreShare" autofocus>닫기</button>
+    </div>
+    <input class="share-url" id="storeShareUrl" type="url" readonly aria-label="매장 소개 링크">
+    <div class="share-options">
+      <button type="button" class="btn btn-primary" id="shareCopy">주소 복사</button>
+      <a class="btn btn-secondary" id="shareSms">문자로 보내기</a>
+      <button type="button" class="btn share-kakao" id="shareKakao">카카오톡으로 보내기</button>
+    </div>
+    <output id="shareStatus" aria-live="polite"></output>
+  </dialog>
   <dialog id="photoViewer" aria-label="매장 사진 크게 보기">
     <button type="button" id="photoViewerClose" autofocus>닫기 ✕</button>
     <img id="photoViewerImage" alt="" draggable="false">
@@ -581,6 +611,9 @@ function selectStore(id, doFocus, recordHistory = true){
 const sheet = document.getElementById('sheet');
 const sheetBackdrop = document.getElementById('sheetBackdrop');
 const sheetBody = document.getElementById('sheetBody');
+const storeShare = document.getElementById('storeShare');
+const storeShareUrl = document.getElementById('storeShareUrl');
+const shareStatus = document.getElementById('shareStatus');
 const photoViewer = document.getElementById('photoViewer');
 const photoViewerImage = document.getElementById('photoViewerImage');
 const photoViewerNav = document.getElementById('photoViewerNav');
@@ -599,6 +632,62 @@ function backFromOverlay(){
   backPending = true;
   history.back();
 }
+
+function openStoreShare(store){
+  const url = new URL('.',location.href);
+  if (store.id.startsWith('store-')) url.searchParams.set('s',store.id.slice(6));
+  else url.searchParams.set('store',store.id);
+  storeShareUrl.value = url.href;
+  const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const body = encodeURIComponent(`${store.name} · 신천패션타운\n${url.href}`);
+  document.getElementById('shareSms').href = `sms:${isAppleMobile ? '&' : '?'}body=${body}`;
+  shareStatus.textContent = navigator.share
+    ? '휴대폰의 공유 목록에서 카카오톡을 선택하세요.'
+    : '카카오톡에 붙여넣으려면 주소를 복사하세요.';
+  if (!storeShare.open) storeShare.showModal();
+}
+
+async function copyStoreShareUrl(){
+  try {
+    await navigator.clipboard.writeText(storeShareUrl.value);
+    return true;
+  } catch {
+    storeShareUrl.focus();
+    storeShareUrl.select();
+    try { return document.execCommand('copy'); }
+    catch { return false; }
+  }
+}
+
+document.getElementById('shareCopy').onclick = async () => {
+  shareStatus.textContent = await copyStoreShareUrl()
+    ? '매장 링크를 복사했습니다.'
+    : '주소를 선택했습니다. 복사해서 사용하세요.';
+};
+document.getElementById('shareKakao').onclick = async () => {
+  if (navigator.share) {
+    shareStatus.textContent = '공유 목록에서 카카오톡을 선택하세요.';
+    try {
+      const store = STORES.find(s=>s.id===selectedId);
+      await navigator.share({title:store?.name || '신천패션타운 매장',url:storeShareUrl.value});
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  shareStatus.textContent = await copyStoreShareUrl()
+    ? '링크를 복사했습니다. 카카오톡 대화방에 붙여넣으세요.'
+    : '주소를 선택했습니다. 복사한 뒤 카카오톡 대화방에 붙여넣으세요.';
+};
+document.getElementById('closeStoreShare').onclick = backFromOverlay;
+storeShare.addEventListener('cancel',event=>{
+  event.preventDefault();
+  backFromOverlay();
+});
+storeShare.addEventListener('click',event=>{
+  if (event.target === storeShare) backFromOverlay();
+});
 
 function showViewerPhoto(index){
   viewerIndex = (index + viewerPhotos.length) % viewerPhotos.length;
@@ -622,6 +711,14 @@ function openViewer(index){
 }
 
 sheetBody.addEventListener('click', event => {
+  if (event.target.closest('[data-store-share]')) {
+    const store = STORES.find(s=>s.id===selectedId);
+    if (store && !storeShare.open) {
+      saveMapScreen({storeId:store.id,shareOpen:true},'pushState');
+      openStoreShare(store);
+    }
+    return;
+  }
   const thumbnail = event.target.closest('.photo-trigger')?.querySelector('img');
   if (!thumbnail || photoViewer.open) return;
   const index = [...sheetBody.querySelectorAll('.photo-trigger img')].indexOf(thumbnail);
@@ -689,6 +786,10 @@ function openSheet(id){
       <div class="sheet-main">
         <div class="sheet-cat">${store.catLabel}</div>
         <div class="sheet-name">${store.name}</div>
+        <button type="button" class="btn btn-secondary sheet-share" data-store-share aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="5.5" r="2.4"/><circle cx="18" cy="18.5" r="2.4"/><path d="m8.2 10.8 7.5-4.1m-7.5 6.5 7.5 4.1"/></svg>
+          공유하기
+        </button>
       </div>
     </div>
     ${store.description ? `<div class="sheet-desc">${escapeText(store.description)}</div>` : ''}
@@ -761,12 +862,15 @@ function restoreMapScreen(screen){
   const storeId = screen?.storeId;
   const wantsPhoto = Number.isInteger(screen?.photoIndex);
   if (!wantsPhoto || storeId !== selectedId) hideViewer();
-  if (!STORES.some(store => store.id === storeId)) {
+  const store = STORES.find(item => item.id === storeId);
+  if (storeShare.open && (!screen?.shareOpen || storeId !== selectedId)) storeShare.close();
+  if (!store) {
     if (selectedId) closeSheetFn();
     return;
   }
   if (storeId !== selectedId) selectStore(storeId, true, false);
   if (wantsPhoto) openViewer(screen.photoIndex);
+  if (screen.shareOpen) openStoreShare(store);
 }
 
 window.addEventListener('popstate', event => {

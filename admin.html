@@ -193,15 +193,17 @@
       <div id="tokenBox" class="row">
         <input id="repoInput" placeholder="owner/repo" value="wanzanggmail/sc_fashiontown_map">
         <input id="branchInput" placeholder="branch" value="main">
-        <input id="tokenInput" type="password" placeholder="GitHub Personal Access Token (repo 쓰기 권한)">
+        <input id="tokenInput" type="password" placeholder="GitHub 저장 토큰" autocomplete="off">
         <button id="saveTokenBtn" class="btn-ghost">토큰 저장</button>
         <button id="clearTokenBtn" class="btn-ghost">토큰 삭제</button>
       </div>
       <p class="hint">
-        토큰은 이 브라우저의 localStorage에만 저장되며 서버로 전송되지 않습니다(GitHub API 호출에만 사용).
-        <a class="link" href="https://github.com/settings/tokens/new?scopes=repo&description=sc_map_admin" target="_blank" rel="noopener">여기서 발급</a>
-        (fine-grained 토큰이면 해당 저장소에 Contents 읽기/쓰기 권한 부여).
+        <a class="link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">세분화된 토큰 발급</a>
+        시 Resource owner는 <strong>wanzanggmail</strong>, 저장소는 <strong>sc_fashiontown_map</strong>,
+        Repository permissions의 <strong>Contents는 Read and write</strong>로 설정하세요.
+        토큰은 이 브라우저에 저장되며 GitHub API 요청에 사용됩니다.
       </p>
+      <button type="button" id="downloadDraftBtn" class="btn-ghost">수정 내용 백업 (JSON)</button>
     </div>
   </div>
 </main>
@@ -262,7 +264,7 @@ document.getElementById('saveTokenBtn').onclick = () => {
   localStorage.setItem('sc_admin_repo', repoInput.value.trim());
   localStorage.setItem('sc_admin_branch', branchInput.value.trim());
   localStorage.setItem('sc_admin_token', tokenInput.value.trim());
-  setStatus('설정 저장됨', 'ok');
+  setStatus('토큰 설정을 저장했습니다. “GitHub에 저장”을 눌러 권한을 확인하세요.', 'ok');
 };
 document.getElementById('clearTokenBtn').onclick = () => {
   localStorage.removeItem('sc_admin_token');
@@ -272,6 +274,8 @@ document.getElementById('clearTokenBtn').onclick = () => {
 
 let data = null;   // { categories, imageSize, illustrationURL, stores }
 let currentSha = null;
+let loadedTarget = '';
+let loadedSnapshot = '';
 
 const tbody = document.getElementById('tbody');
 const catTbody = document.getElementById('catTbody');
@@ -284,27 +288,54 @@ function ghHeaders(){
   return h;
 }
 
+async function githubWriteError(res){
+  const {message = ''} = await res.json().catch(()=>({}));
+  if (res.status === 401) {
+    return new Error('GitHub 토큰이 만료됐거나 잘못되었습니다. 새 토큰을 입력해 다시 저장하세요.');
+  }
+  if (res.status === 403 && (res.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(message))) {
+    return new Error('GitHub 요청 한도에 도달했습니다. 잠시 뒤 다시 저장하세요.');
+  }
+  if (res.status === 403 && /protected|ruleset|rule violation/i.test(message)) {
+    return new Error('GitHub 브랜치 보호 규칙이 직접 저장을 차단했습니다. ' + message);
+  }
+  if (res.status === 403 || res.status === 404) {
+    return new Error('GitHub 저장 권한을 확인하세요. 토큰에 이 저장소가 선택되어 있고 Contents가 Read and write인지 확인 후 다시 저장하세요.');
+  }
+  if (res.status === 409) {
+    return new Error('GitHub 파일이 다른 곳에서 변경되었습니다. 수정 내용을 백업한 뒤 최신 데이터와 대조하세요.');
+  }
+  return new Error(`${res.status} ${message}`.trim());
+}
+
+function githubDataForEditing(json){
+  return JSON.parse(decodeURIComponent(escape(atob(json.content))));
+}
+
 async function loadData(){
   setStatus('불러오는 중...');
   try {
     const repo = repoInput.value.trim();
     const branch = branchInput.value.trim();
-    const res = await fetch(`https://api.github.com/repos/${repo}/contents/data.json?ref=${branch}`, { headers: ghHeaders() });
+    const res = await fetch(`https://api.github.com/repos/${repo}/contents/data.json?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders() });
     if (!res.ok) throw new Error('GitHub API ' + res.status);
     const json = await res.json();
+    data = githubDataForEditing(json);
     currentSha = json.sha;
-    const content = decodeURIComponent(escape(atob(json.content)));
-    data = JSON.parse(content);
+    loadedTarget = `${repo}@${branch}`;
+    loadedSnapshot = JSON.stringify(data);
     render();
     setStatus('불러오기 완료 (GitHub 기준)', 'ok');
   } catch (err) {
-    // 토큰/네트워크 문제 시, 같은 폴더의 data.json으로 폴백 (읽기 전용)
+    // GitHub를 불러오지 못하면 배포본을 사용하고, 저장 시 원격 내용과 대조합니다.
     try {
       const res2 = await fetch('data.json?_=' + Date.now());
       data = await res2.json();
       currentSha = null;
+      loadedTarget = `${repoInput.value.trim()}@${branchInput.value.trim()}`;
+      loadedSnapshot = JSON.stringify(data);
       render();
-      setStatus('로컬 data.json 불러옴 (GitHub 저장 불가, 토큰 확인 필요)', 'err');
+      setStatus('게시된 매장 데이터를 불러왔습니다. 저장하려면 GitHub 토큰을 확인하세요.', 'err');
     } catch (err2) {
       setStatus('불러오기 실패: ' + err.message, 'err');
     }
@@ -630,8 +661,7 @@ async function uploadFileToGithub(path, base64Content, message){
     body: JSON.stringify(body)
   });
   if (!res2.ok) {
-    const errBody = await res2.json().catch(()=>({}));
-    throw new Error(res2.status + ' ' + (errBody.message || ''));
+    throw await githubWriteError(res2);
   }
 }
 
@@ -660,40 +690,74 @@ document.getElementById('reloadBtn').onclick = loadData;
 
 const githubSettingsToggle = document.getElementById('githubSettingsToggle');
 const githubSettingsBody = document.getElementById('githubSettingsBody');
+function showGithubSettings(open){
+  githubSettingsBody.style.display = open ? 'block' : 'none';
+  githubSettingsToggle.textContent = open ? '닫기' : '열기';
+}
 githubSettingsToggle.onclick = () => {
-  const isOpen = githubSettingsBody.style.display !== 'none';
-  githubSettingsBody.style.display = isOpen ? 'none' : 'block';
-  githubSettingsToggle.textContent = isOpen ? '열기' : '닫기';
+  showGithubSettings(githubSettingsBody.style.display === 'none');
+};
+document.getElementById('downloadDraftBtn').onclick = () => {
+  if (!data) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'sc-fashiontown-data-backup.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
-document.getElementById('saveBtn').onclick = async () => {
+const saveBtn = document.getElementById('saveBtn');
+saveBtn.onclick = async () => {
   const token = tokenInput.value.trim();
   const repo = repoInput.value.trim();
   const branch = branchInput.value.trim();
-  if (!token) { setStatus('저장하려면 GitHub 토큰이 필요합니다', 'err'); return; }
+  if (!data) { setStatus('먼저 매장 데이터를 불러오세요.', 'err'); return; }
+  if (!token) {
+    showGithubSettings(true);
+    setStatus('저장하려면 GitHub 토큰이 필요합니다.', 'err');
+    return;
+  }
+  if (`${repo}@${branch}` !== loadedTarget) {
+    showGithubSettings(true);
+    setStatus('데이터를 불러온 저장소와 브랜치로 되돌린 뒤 다시 저장하세요.', 'err');
+    return;
+  }
+  saveBtn.disabled = true;
   setStatus('저장 중...');
   try {
-    const content = btoa(unescape(encodeURIComponent(JSON.stringify(data, null, 2) + '\n')));
+    const endpoint = `https://api.github.com/repos/${repo}/contents/data.json`;
+    if (!currentSha) {
+      const latest = await fetch(`${endpoint}?ref=${encodeURIComponent(branch)}`, {headers:ghHeaders()});
+      if (!latest.ok) throw await githubWriteError(latest);
+      const json = await latest.json();
+      if (JSON.stringify(githubDataForEditing(json)) !== loadedSnapshot) {
+        throw new Error('GitHub 원본이 화면을 열었을 때와 다릅니다. 수정 내용을 백업한 뒤 최신 데이터와 대조하세요.');
+      }
+      currentSha = json.sha;
+    }
+    const snapshot = JSON.stringify(data,null,2)+'\n';
+    const content = btoa(unescape(encodeURIComponent(snapshot)));
     const body = {
       message: 'admin: update data.json',
       content,
       branch
     };
     if (currentSha) body.sha = currentSha;
-    const res = await fetch(`https://api.github.com/repos/${repo}/contents/data.json`, {
+    const res = await fetch(endpoint, {
       method: 'PUT',
       headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    if (!res.ok) {
-      const errBody = await res.json().catch(()=>({}));
-      throw new Error(res.status + ' ' + (errBody.message || ''));
-    }
+    if (!res.ok) throw await githubWriteError(res);
     const json = await res.json();
     currentSha = json.content.sha;
     setStatus('GitHub에 저장 완료 ✓ (Pages 반영까지 1~2분 소요)', 'ok');
   } catch (err) {
-    setStatus('저장 실패: ' + err.message, 'err');
+    showGithubSettings(true);
+    setStatus('저장 실패: ' + err.message + ' 현재 편집 내용은 이 화면에 남아 있습니다.', 'err');
+  } finally {
+    saveBtn.disabled = false;
   }
 };
 if (sessionStorage.getItem('sc_admin_authed') === '1') {

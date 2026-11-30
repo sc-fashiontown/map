@@ -75,10 +75,15 @@
   .map-pick-controls{max-width:760px;margin:0 auto 8px;}
   .map-pick-controls button{min-height:40px;}
   #mapPickCoord{margin-left:auto;font-variant-numeric:tabular-nums;}
-  .img-cell{display:flex;align-items:center;gap:6px;min-width:0;}
-  .img-cell img.thumb{width:36px;height:36px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none;}
-  .img-cell input[type=file]{font-size:11px;flex:1;min-width:0;}
-  .img-cell .hint{font-size:10px;line-height:1.3;color:var(--ink-soft);flex:none;}
+  .store-photos{margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;}
+  .store-photos summary{font-size:13px;font-weight:700;cursor:pointer;}
+  .photo-editor-list{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;}
+  .photo-editor-card{width:106px;padding:5px;border:1px solid var(--line);border-radius:8px;font-size:11px;}
+  .photo-editor-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px;}
+  .photo-editor-card strong{display:block;margin:4px 0;}
+  .photo-editor-actions{display:flex;gap:3px;flex-wrap:wrap;}
+  .photo-editor-actions button{font-size:11px;padding:5px 6px;min-height:32px;}
+  .store-photos input[type=file]{max-width:100%;font-size:12px;}
 
   .store-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#fffdf8;}
   .store-card.target{outline:2px solid var(--accent);}
@@ -91,9 +96,8 @@
   .store-line .f-phone{grid-column:span 5;}
   .store-line [data-pin]{grid-column:span 4;}
   .store-line [data-del]{grid-column:span 4;}
-  .store-line .f-desc{grid-column:span 10;}
-  .store-line .img-cell{grid-column:span 8;}
-  .store-line .f-naver{grid-column:span 6;}
+  .store-line .f-desc{grid-column:span 15;}
+  .store-line .f-naver{grid-column:span 9;}
   .store-line .f-address{grid-column:span 14;}
   .store-line .f-hours{grid-column:span 10;}
   .store-line .f-products{grid-column:span 14;}
@@ -114,7 +118,6 @@
     .store-line [data-pin]{grid-column:span 6;}
     .store-line [data-del]{grid-column:span 6;}
     .store-line .f-desc{grid-column:span 12;}
-    .store-line .img-cell{grid-column:span 12;}
     .store-line .f-naver,.store-line .f-address,.store-line .f-hours,.store-line .f-products,.store-line .f-holiday{grid-column:span 12;}
     .store-line .f-link{grid-column:span 8;}
     .store-line [data-copylink]{grid-column:span 4;}
@@ -276,6 +279,8 @@ let data = null;   // { categories, imageSize, illustrationURL, stores }
 let currentSha = null;
 let loadedTarget = '';
 let loadedSnapshot = '';
+const stagedPhotos = new Map();
+let preparingPhotos = false;
 
 const tbody = document.getElementById('tbody');
 const catTbody = document.getElementById('catTbody');
@@ -343,6 +348,7 @@ async function loadData(){
 }
 
 function render(){
+  stagedPhotos.clear();
   mapPickImg.src = data.illustrationURL || "map-illustration.png";
   setupMapPicker();
   renderCats();
@@ -407,11 +413,6 @@ function renderStores(){
       </div>
       <div class="store-line">
         <input class="f-desc" data-idx="${idx}" data-f="description" value="${escapeInput(s.description)}" placeholder="점포 설명">
-        <div class="img-cell">
-          <img class="thumb" data-thumb="${idx}" src="${s.image||''}" style="${s.image?'':'display:none'}">
-          <input type="file" accept="image/*" data-imgidx="${idx}">
-          <div class="hint">권장 800×800px 이상<br>(정사각형, 자동 480px로 축소)</div>
-        </div>
         <input class="f-naver" data-idx="${idx}" data-f="naverUrl" value="${s.naverUrl||''}" placeholder="네이버 URL">
       </div>
       <div class="store-line">
@@ -426,7 +427,14 @@ function renderStores(){
         <input class="f-link" data-linkidx="${idx}" value="${storeLinkUrl(s.id)}" readonly>
         <button class="btn-ghost" data-copylink="${idx}">🔗 링크 복사</button>
       </div>
+      <details class="store-photos" data-photo-store="${idx}">
+        <summary></summary>
+        <div class="photo-editor-list"></div>
+        <input type="file" accept="image/*" multiple aria-label="매장 사진 추가">
+        <div class="hint">대표 포함 최대 6장. 선택한 사진과 변경한 순서는 ‘GitHub에 저장’을 누르면 반영됩니다.</div>
+      </details>
     `;
+    renderPhotoEditor(card.querySelector('.store-photos'),s);
     tbody.appendChild(card);
   });
   tbody.querySelectorAll('input[data-f],select[data-f]').forEach(el => {
@@ -439,9 +447,6 @@ function renderStores(){
       else data.stores[idx][f] = el.value;
       if (f === 'x' || f === 'y' || f === 'cat') renderMapDots();
     };
-  });
-  tbody.querySelectorAll('[data-imgidx]').forEach(inp => {
-    inp.onchange = () => handleImageSelect(inp);
   });
   tbody.querySelectorAll('[data-copylink]').forEach(btn => {
     btn.onclick = async () => {
@@ -619,7 +624,60 @@ document.getElementById('addBtn').onclick = () => {
 /* =========================================================
    이미지 업로드 (리사이즈 후 GitHub에 파일로 저장)
 ========================================================= */
-const IMG_MAX_SIZE = 480; // 모바일에 적당한 썸네일 해상도
+const IMG_MAX_SIZE = 1080;
+const MAX_STORE_PHOTOS = 6;
+
+function storePhotos(store){
+  return [...new Set([store.image,...(store.gallery || [])].filter(Boolean))];
+}
+
+function renderPhotoEditor(panel, store){
+  const photos = storePhotos(store);
+  panel.querySelector('summary').textContent = `사진 관리 · ${photos.length} / ${MAX_STORE_PHOTOS}`;
+  panel.querySelector('input').disabled = photos.length >= MAX_STORE_PHOTOS;
+  panel.querySelector('.photo-editor-list').innerHTML = photos.map((path,index)=>{
+    const label = index ? `추가 ${index}` : '대표';
+    const source = stagedPhotos.get(path)?.preview || path;
+    return `<div class="photo-editor-card">
+      <img loading="lazy" src="${escapeInput(source)}" alt="${label} 사진">
+      <strong>${label}</strong>
+      <div class="photo-editor-actions">
+        ${index ? `<button type="button" class="btn-ghost" data-photo-action="cover" data-photo-index="${index}">대표로</button>` : ''}
+        ${index > 1 ? `<button type="button" class="btn-ghost" data-photo-action="earlier" data-photo-index="${index}" aria-label="추가 ${index} 사진을 앞으로">↑</button>` : ''}
+        ${index > 0 && index < photos.length-1 ? `<button type="button" class="btn-ghost" data-photo-action="later" data-photo-index="${index}" aria-label="추가 ${index} 사진을 뒤로">↓</button>` : ''}
+        <button type="button" class="btn-ghost" data-photo-action="remove" data-photo-index="${index}" aria-label="${label} 사진 제거">제거</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setStorePhotos(store, photos){
+  for (const path of storePhotos(store)) {
+    if (!photos.includes(path)) stagedPhotos.delete(path);
+  }
+  store.image = photos[0] || '';
+  store.gallery = photos.slice(1);
+  const index = data.stores.indexOf(store);
+  const panel = tbody.querySelector(`[data-photo-store="${index}"]`);
+  if (panel) renderPhotoEditor(panel,store);
+}
+
+tbody.addEventListener('click', event=>{
+  const button = event.target.closest('[data-photo-action]');
+  if (!button || preparingPhotos || saveBtn.disabled) return;
+  const store = data.stores[button.closest('[data-photo-store]').dataset.photoStore];
+  const photos = storePhotos(store);
+  const index = Number(button.dataset.photoIndex);
+  const action = button.dataset.photoAction;
+  if (action === 'remove') photos.splice(index,1);
+  else if (action === 'cover') photos.unshift(photos.splice(index,1)[0]);
+  else {
+    const next = index + (action === 'earlier' ? -1 : 1);
+    [photos[index],photos[next]] = [photos[next],photos[index]];
+  }
+  setStorePhotos(store,photos);
+  setStatus('사진을 수정했습니다. “GitHub에 저장”을 누르면 반영됩니다.');
+});
 
 function resizeImageToDataURL(file, maxSize){
   return new Promise((resolve, reject) => {
@@ -631,7 +689,7 @@ function resizeImageToDataURL(file, maxSize){
       img.onload = () => {
         let w = img.naturalWidth, h = img.naturalHeight;
         const scale = Math.min(1, maxSize / Math.max(w, h));
-        w = Math.round(w * scale); h = Math.round(h * scale);
+        w = Math.max(1,Math.round(w * scale)); h = Math.max(1,Math.round(h * scale));
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
         canvas.getContext('2d').drawImage(img, 0, 0, w, h);
@@ -643,50 +701,63 @@ function resizeImageToDataURL(file, maxSize){
   });
 }
 
-async function uploadFileToGithub(path, base64Content, message){
-  const token = tokenInput.value.trim();
-  if (!token) throw new Error('GitHub 토큰이 필요합니다');
-  const repo = repoInput.value.trim();
-  const branch = branchInput.value.trim();
-  let sha;
-  try {
-    const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?ref=${branch}`, { headers: ghHeaders() });
-    if (res.ok) sha = (await res.json()).sha;
-  } catch (e) { /* 파일이 없으면 무시 */ }
-  const body = { message, content: base64Content, branch };
-  if (sha) body.sha = sha;
-  const res2 = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+async function uploadStagedPhoto(path, photo, repo, branch, headers){
+  const endpoint = `https://api.github.com/repos/${repo}/contents/${path}`;
+  const existing = await fetch(`${endpoint}?ref=${encodeURIComponent(branch)}`,{headers});
+  // Content-based filenames allow the same upload to be retried without rewriting an image.
+  if (existing.ok) return;
+  if (existing.status !== 404) throw await githubWriteError(existing);
+  const body = {message:'admin: upload store photo',content:photo.preview.split(',')[1],branch};
+  const res = await fetch(endpoint, {
     method: 'PUT',
-    headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+    headers: {...headers,'Content-Type':'application/json'},
     body: JSON.stringify(body)
   });
-  if (!res2.ok) {
-    throw await githubWriteError(res2);
-  }
+  if (!res.ok) throw await githubWriteError(res);
 }
 
-async function handleImageSelect(inp){
-  const idx = Number(inp.dataset.imgidx);
-  const file = inp.files[0];
-  if (!file) return;
-  setStatus('이미지 리사이즈 중...');
+tbody.addEventListener('change', async event=>{
+  const input = event.target;
+  if (!input.matches('.store-photos input[type=file]')) return;
+  const files = [...input.files];
+  input.value = '';
+  if (!files.length || preparingPhotos || saveBtn.disabled) return;
+  const store = data.stores[input.closest('[data-photo-store]').dataset.photoStore];
+  const photos = storePhotos(store);
+  const slots = MAX_STORE_PHOTOS - photos.length;
+  if (files.length > slots) {
+    setStatus(`이 매장에는 사진을 ${slots}장 더 추가할 수 있습니다. 선택한 사진 수를 줄여주세요.`,'err');
+    return;
+  }
+  preparingPhotos = true;
+  const prepared = new Map();
+  let duplicate = 0;
+  setStatus('선택한 사진을 준비하는 중...');
   try {
-    const dataUrl = await resizeImageToDataURL(file, IMG_MAX_SIZE);
-    const thumb = document.querySelector(`img[data-thumb="${idx}"]`);
-    if (thumb) { thumb.src = dataUrl; thumb.style.display = 'block'; }
-
-    setStatus('GitHub에 이미지 업로드 중...');
-    const path = `images/${data.stores[idx].id}.jpg`;
-    const base64 = dataUrl.split(',')[1];
-    await uploadFileToGithub(path, base64, `admin: upload image for ${data.stores[idx].name}`);
-    data.stores[idx].image = path;
-    setStatus('이미지 업로드 완료 ✓ ("GitHub에 저장"을 눌러 목록 정보도 저장하세요)', 'ok');
+    for (const file of files) {
+      const preview = await resizeImageToDataURL(file,IMG_MAX_SIZE);
+      const hash = await sha256Hex(preview);
+      const path = `images/${store.id}-${hash.slice(0,20)}.jpg`;
+      if (photos.includes(path) || prepared.has(path)) duplicate++;
+      else prepared.set(path,{preview,uploaded:false});
+    }
+    if (!data.stores.includes(store)) return;
+    for (const [path,photo] of prepared) stagedPhotos.set(path,photo);
+    setStorePhotos(store,[...photos,...prepared.keys()]);
+    setStatus(`사진 ${prepared.size}장 추가${duplicate ? ` · 중복 ${duplicate}장 제외` : ''}. “GitHub에 저장”을 누르면 반영됩니다.`,'ok');
   } catch (err) {
-    setStatus('이미지 업로드 실패: ' + err.message, 'err');
+    setStatus('사진 준비 실패: ' + err.message,'err');
+  } finally {
+    preparingPhotos = false;
   }
-}
+});
 
-document.getElementById('reloadBtn').onclick = loadData;
+document.getElementById('reloadBtn').onclick = () => {
+  if (preparingPhotos || saveBtn.disabled) return;
+  if ([...stagedPhotos.values()].some(photo=>!photo.uploaded) &&
+      !confirm('아직 저장하지 않은 사진이 있습니다. 데이터를 다시 불러올까요?')) return;
+  loadData();
+};
 
 const githubSettingsToggle = document.getElementById('githubSettingsToggle');
 const githubSettingsBody = document.getElementById('githubSettingsBody');
@@ -709,6 +780,8 @@ document.getElementById('downloadDraftBtn').onclick = () => {
 
 const saveBtn = document.getElementById('saveBtn');
 saveBtn.onclick = async () => {
+  if (saveBtn.disabled) return;
+  if (preparingPhotos) { setStatus('사진 준비가 끝난 뒤 저장하세요.','err'); return; }
   const token = tokenInput.value.trim();
   const repo = repoInput.value.trim();
   const branch = branchInput.value.trim();
@@ -727,8 +800,12 @@ saveBtn.onclick = async () => {
   setStatus('저장 중...');
   try {
     const endpoint = `https://api.github.com/repos/${repo}/contents/data.json`;
+    const headers = ghHeaders();
+    const snapshot = JSON.stringify(data,null,2)+'\n';
+    const uploads = [...new Set(data.stores.flatMap(storePhotos))]
+      .filter(path=>stagedPhotos.has(path) && !stagedPhotos.get(path).uploaded);
     if (!currentSha) {
-      const latest = await fetch(`${endpoint}?ref=${encodeURIComponent(branch)}`, {headers:ghHeaders()});
+      const latest = await fetch(`${endpoint}?ref=${encodeURIComponent(branch)}`, {headers});
       if (!latest.ok) throw await githubWriteError(latest);
       const json = await latest.json();
       if (JSON.stringify(githubDataForEditing(json)) !== loadedSnapshot) {
@@ -736,7 +813,11 @@ saveBtn.onclick = async () => {
       }
       currentSha = json.sha;
     }
-    const snapshot = JSON.stringify(data,null,2)+'\n';
+    for (const [i,path] of uploads.entries()) {
+      setStatus(`사진 업로드 중 (${i+1}/${uploads.length})...`);
+      await uploadStagedPhoto(path,stagedPhotos.get(path),repo,branch,headers);
+    }
+    setStatus('매장 데이터 저장 중...');
     const content = btoa(unescape(encodeURIComponent(snapshot)));
     const body = {
       message: 'admin: update data.json',
@@ -746,12 +827,13 @@ saveBtn.onclick = async () => {
     if (currentSha) body.sha = currentSha;
     const res = await fetch(endpoint, {
       method: 'PUT',
-      headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+      headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
     if (!res.ok) throw await githubWriteError(res);
     const json = await res.json();
     currentSha = json.content.sha;
+    for (const path of uploads) stagedPhotos.get(path).uploaded = true;
     setStatus('GitHub에 저장 완료 ✓ (Pages 반영까지 1~2분 소요)', 'ok');
   } catch (err) {
     showGithubSettings(true);

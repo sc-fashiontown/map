@@ -51,7 +51,18 @@
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--paper);color:var(--ink);overscroll-behavior:none;}
-  #app{position:relative;width:100vw;height:100vh;overflow:hidden;}
+  #app{
+    --app-height:100vh;
+    --visible-height:min(var(--app-height),var(--visual-viewport-height,var(--app-height)));
+    position:relative;width:100%;height:var(--visible-height);overflow:hidden;
+  }
+  @supports (height:100dvh){
+    #app{--app-height:100dvh;}
+  }
+  #app dialog{
+    position:fixed;inset:calc(var(--visible-height) / 2) 0 auto;
+    margin:0 auto;transform:translateY(-50%);
+  }
 
   /* ---------- 상단 검색/필터 ---------- */
   #topbar{
@@ -70,13 +81,13 @@
   }
   #searchRow svg{flex:none;color:var(--ink-soft);}
   #searchInput{
-    flex:1;border:none;outline:none;background:transparent;
+    flex:1 1 0;min-width:0;border:none;outline:none;background:transparent;
     font-size:16px;color:var(--ink);font-family:inherit;
   }
   #searchInput::placeholder{color:#a89d89;}
   #clearBtn{
     display:none;border:none;background:#efe7d5;color:var(--ink-soft);
-    width:24px;height:24px;border-radius:50%;font-size:14px;line-height:1;cursor:pointer;flex:none;
+    width:24px;height:24px;padding:0;border-radius:50%;font-size:14px;line-height:1;cursor:pointer;flex:none;
   }
   #chips{
     display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px;
@@ -111,7 +122,7 @@
   #map{position:absolute;inset:0;background:#eee9dc;}
   .leaflet-control-zoom{display:none;} /* 커스텀 줌 버튼 사용 */
   #zoomCtrl{
-    position:absolute;right:12px;bottom:calc(30px + env(safe-area-inset-bottom));z-index:900;
+    position:absolute;right:12px;bottom:calc(30px + env(safe-area-inset-bottom, 0px));z-index:900;
     display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);
     border-radius:12px;overflow:hidden;box-shadow:var(--shadow);
   }
@@ -154,11 +165,11 @@
     background:var(--card);border-radius:20px 20px 0 0;
     box-shadow:0 -10px 30px rgba(0,0,0,0.25);
     transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);
-    max-height:72vh;display:flex;flex-direction:column;
+    max-height:calc(var(--visible-height) * .72);display:flex;flex-direction:column;
   }
   #sheet.show{transform:translateY(0);}
   .sheet-handle{width:36px;height:4px;background:var(--line);border-radius:2px;margin:10px auto 4px;flex:none;}
-  .sheet-body{overflow-y:auto;padding:6px 20px 24px;}
+  .sheet-body{min-height:0;overflow-y:auto;padding:6px 20px calc(24px + env(safe-area-inset-bottom, 0px));}
   .sheet-top{display:flex;gap:12px;align-items:flex-start;margin-top:6px;}
   .sheet-photo{
     flex:3 1 0;aspect-ratio:1/1;border-radius:14px;overflow:hidden;
@@ -169,17 +180,51 @@
   .sheet-main{flex:7 1 0;min-width:0;}
   .sheet-cat{font-size:12px;font-weight:700;color:var(--ink-soft);margin-bottom:2px;}
   .sheet-name{font-size:19px;font-weight:800;color:var(--ink);line-height:1.3;}
-  .sheet-desc{margin-top:12px;font-size:13px;color:var(--ink-soft);line-height:1.6;}
+  .sheet-desc{margin-top:12px;font-size:13px;color:var(--ink-soft);line-height:1.6;white-space:pre-line;}
   .sheet-info{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;}
   .info-row{display:flex;gap:10px;font-size:14px;color:var(--ink);padding:6px 0;align-items:flex-start;}
   .info-row .k{flex:none;width:64px;color:var(--ink-soft);font-weight:600;}
   .sheet-actions{display:flex;gap:8px;margin-top:16px;}
+  .sheet-social{
+    display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+    gap:clamp(4px,1.4vw,8px);max-width:660px;margin-top:16px;
+  }
+  .sheet-social-link{
+    display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.2vw,8px);
+    min-width:0;min-height:clamp(48px,8vw,60px);padding:8px clamp(4px,1.4vw,14px);
+    border:1px solid var(--line);border-radius:12px;background:#fff;
+    color:var(--ink);text-decoration:none;
+  }
+  .sheet-social-link:hover{border-color:var(--ink-soft);}
+  .sheet-social-link:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
+  .sheet-social-link img{
+    display:block;min-width:0;width:150px;max-width:100%;height:auto;max-height:32px;object-fit:contain;
+  }
+  .sheet-social-link .instagram-glyph{flex:none;width:28px;max-width:18%;}
+  .sheet-social-link .instagram-wordmark{width:132px;max-height:29px;}
   .btn{
     flex:1;text-align:center;padding:12px;border-radius:12px;font-weight:700;font-size:14px;
     border:none;cursor:pointer;text-decoration:none;display:block;
   }
   .btn-primary{background:var(--ink);color:var(--paper);}
   .btn-secondary{background:#efe7d5;color:var(--ink);}
+  .sheet-share{display:inline-flex;align-items:center;gap:6px;margin-top:8px;min-height:36px;padding:6px 10px;}
+  .sheet-share svg{width:16px;height:16px;}
+  #storeShare{
+    box-sizing:border-box;width:min(420px,calc(100% - 32px));max-width:none;max-height:calc(var(--visible-height) - 24px);
+    border:1px solid var(--line);border-radius:18px;padding:18px;
+    background:var(--card);color:var(--ink);box-shadow:var(--shadow);
+  }
+  #storeShare::backdrop{background:#231f1a99;}
+  .share-header{display:flex;justify-content:space-between;align-items:center;gap:12px;}
+  .share-header h2{font-size:17px;margin:0;}
+  .share-header button{flex:none;min-height:44px;padding:6px 12px;}
+  .share-url{box-sizing:border-box;width:100%;margin:12px 0;padding:10px;border:1px solid var(--line);
+    border-radius:10px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;}
+  .share-options{display:grid;gap:8px;}
+  .share-options .btn{min-height:44px;box-sizing:border-box;}
+  .share-options .share-kakao{background:#fee500;color:#282300;}
+  #shareStatus{display:block;margin-top:8px;color:var(--ink-soft);font-size:12px;line-height:1.5;}
   #closeSheet{
     position:absolute;top:10px;right:14px;border:none;background:none;font-size:20px;color:var(--ink-soft);cursor:pointer;
   }
@@ -191,7 +236,7 @@
   }
   #browseStores,#directoryClose{border:1px solid var(--line);border-radius:8px;padding:7px 12px;background:var(--card);color:var(--ink);cursor:pointer}
   #browseStores{margin-top:6px}
-  #directory{width:min(92vw,480px);max-height:74vh;border:0;border-radius:16px;padding:0;color:var(--ink);background:var(--card)}
+  #directory{width:min(92vw,480px);max-height:calc(var(--visible-height) * .74);border:0;border-radius:16px;padding:0;color:var(--ink);background:var(--card)}
   #directory::backdrop{background:#231f1aaa}
   #directory header{position:sticky;top:0;background:var(--card);padding:14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
   #directoryItems button{display:block;width:100%;padding:12px 16px;text-align:left;color:inherit;background:transparent;border:0;border-bottom:1px solid var(--line);cursor:pointer}
@@ -209,7 +254,7 @@
   #photoViewer{
     --photo-controls:76px;
     width:min(960px,calc(100% - 24px));max-width:none;max-height:none;
-    border:0;margin:auto;padding:0;background:transparent;overflow:visible;
+    border:0;padding:0;background:transparent;max-height:calc(var(--visible-height) - 24px);overflow:auto;
   }
   #photoViewer.has-gallery{--photo-controls:128px}
   #photoViewer::backdrop{background:#1c1917f5}
@@ -220,8 +265,8 @@
   }
   #photoViewerClose{display:block;margin:0 0 8px auto}
   #photoViewerImage{
-    display:block;max-width:100%;max-height:calc(100vh - var(--photo-controls));
-    max-height:calc(100dvh - var(--photo-controls));margin:0 auto;border-radius:8px;object-fit:contain;
+    display:block;max-width:100%;max-height:max(0px,calc(var(--visible-height) - var(--photo-controls)));
+    margin:0 auto;border-radius:8px;object-fit:contain;
   }
   #photoViewer.has-gallery #photoViewerImage{touch-action:pan-y pinch-zoom}
   #photoViewerNav:not([hidden]){
@@ -240,7 +285,7 @@
       <div id="searchRow">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         <input id="searchInput" type="text" placeholder="점포명 또는 카테고리 검색" autocomplete="off">
-        <button id="clearBtn">✕</button>
+        <button id="clearBtn" type="button" aria-label="검색어 지우기">✕</button>
       </div>
       <div id="autocompleteList"></div>
     </div>
@@ -268,6 +313,19 @@
     <div class="sheet-handle"></div>
     <div class="sheet-body" id="sheetBody"></div>
   </div>
+  <dialog id="storeShare" aria-labelledby="storeShareTitle">
+    <div class="share-header">
+      <h2 id="storeShareTitle">매장 소개 링크 공유</h2>
+      <button type="button" class="btn btn-secondary" id="closeStoreShare" autofocus>닫기</button>
+    </div>
+    <input class="share-url" id="storeShareUrl" type="url" readonly aria-label="매장 소개 링크">
+    <div class="share-options">
+      <button type="button" class="btn btn-primary" id="shareCopy">주소 복사</button>
+      <a class="btn btn-secondary" id="shareSms">문자로 보내기</a>
+      <button type="button" class="btn share-kakao" id="shareKakao">카카오톡으로 보내기</button>
+    </div>
+    <output id="shareStatus" aria-live="polite"></output>
+  </dialog>
   <dialog id="photoViewer" aria-label="매장 사진 크게 보기">
     <button type="button" id="photoViewerClose" autofocus>닫기 ✕</button>
     <img id="photoViewerImage" alt="" draggable="false">
@@ -280,12 +338,25 @@
 
 </div>
 
+<script src="store-social.js"></script>
 <script>
 /* =========================================================
    0) 데이터 로드 (data.json — 관리자 페이지에서 편집)
 ========================================================= */
 let CATS, catMap, IMG_W, IMG_H, STORES, illustrationURL;
 let map, markers = {};
+
+const app = document.getElementById('app');
+const visualViewport = window.visualViewport;
+function updateVisibleHeight(){
+  if (visualViewport.scale === 1) {
+    app.style.setProperty('--visual-viewport-height', Math.floor(visualViewport.height) + 'px');
+  }
+}
+if (visualViewport) {
+  updateVisibleHeight();
+  visualViewport.addEventListener('resize', updateVisibleHeight);
+}
 
 fetch('data.json?_=' + Date.now())
   .then(res => res.json())
@@ -320,7 +391,11 @@ map = L.map('map', {
   maxBounds: bounds,
   maxBoundsViscosity: 1
 });
-const usesStreetIllustration = illustrationURL === 'map-portrait.svg';
+if (window.ResizeObserver) {
+  const mapResizeObserver = new ResizeObserver(() => map.invalidateSize({debounceMoveend:true}));
+  mapResizeObserver.observe(map.getContainer());
+}
+const usesStreetIllustration = illustrationURL.split('?')[0] === 'map-portrait.svg';
 L.imageOverlay(illustrationURL, bounds, {
   attribution: usesStreetIllustration ? '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' : ''
 }).addTo(map);
@@ -434,6 +509,11 @@ function arrangePinLabels(){
   }
 }
 
+function matchesStoreQuery(store, query){
+  return [store.name,store.catLabel,...(store.aliases || [])]
+    .some(value => value.toLowerCase().includes(query));
+}
+
 function applyFilter(){
   const q = searchInput.value.trim().toLowerCase();
   clearBtn.style.display = q ? 'block' : 'none';
@@ -441,7 +521,7 @@ function applyFilter(){
   let visibleCount = 0;
   STORES.forEach(store=>{
     const matchesCat = !activeCat || store.cat===activeCat;
-    const matchesQuery = !q || store.name.toLowerCase().includes(q) || store.catLabel.toLowerCase().includes(q);
+    const matchesQuery = matchesStoreQuery(store,q);
     const visible = matchesCat && matchesQuery;
     const pinEl = document.getElementById('pin-'+store.id);
     if(pinEl){ pinEl.style.display = visible ? 'flex' : 'none'; }
@@ -456,7 +536,7 @@ function applyFilter(){
   if(q && visibleCount>=1){
     const first = STORES.find(s=>{
       const matchesCat = !activeCat || s.cat===activeCat;
-      const matchesQuery = s.name.toLowerCase().includes(q) || s.catLabel.toLowerCase().includes(q);
+      const matchesQuery = matchesStoreQuery(s,q);
       return matchesCat && matchesQuery;
     });
     if(first) focusStore(first.id);
@@ -480,7 +560,7 @@ function renderAutocomplete(){
 
   acItems = STORES.filter(s=>{
     const matchesCat = !activeCat || s.cat===activeCat;
-    const matchesQuery = s.name.toLowerCase().includes(q) || s.catLabel.toLowerCase().includes(q);
+    const matchesQuery = matchesStoreQuery(s,q);
     return matchesCat && matchesQuery;
   }).slice(0, 8);
 
@@ -557,7 +637,10 @@ function focusStore(id){
   map.flyTo(toLatLng(store.x, store.y), Math.max(map.getZoom(), 1.5), {duration:0.6});
 }
 
-function selectStore(id, doFocus){
+function selectStore(id, doFocus, recordHistory = true){
+  if (recordHistory && selectedId !== id) {
+    saveMapScreen({storeId:id}, selectedId ? 'replaceState' : 'pushState');
+  }
   if(selectedId){
     const prevEl = document.getElementById('pin-'+selectedId);
     if(prevEl) prevEl.classList.remove('selected');
@@ -573,6 +656,9 @@ function selectStore(id, doFocus){
 const sheet = document.getElementById('sheet');
 const sheetBackdrop = document.getElementById('sheetBackdrop');
 const sheetBody = document.getElementById('sheetBody');
+const storeShare = document.getElementById('storeShare');
+const storeShareUrl = document.getElementById('storeShareUrl');
+const shareStatus = document.getElementById('shareStatus');
 const photoViewer = document.getElementById('photoViewer');
 const photoViewerImage = document.getElementById('photoViewerImage');
 const photoViewerNav = document.getElementById('photoViewerNav');
@@ -580,6 +666,73 @@ const photoViewerCount = document.getElementById('photoViewerCount');
 let viewerPhotos = [];
 let viewerIndex = 0;
 let swipeStart = null;
+let backPending = false;
+
+function saveMapScreen(screen, method, url = location.href){
+  history[method]({...history.state, sincheonMapScreen:screen}, '', url);
+}
+
+function backFromOverlay(){
+  if (backPending) return;
+  backPending = true;
+  history.back();
+}
+
+function openStoreShare(store){
+  const url = new URL('.',location.href);
+  if (store.id.startsWith('store-')) url.searchParams.set('s',store.id.slice(6));
+  else url.searchParams.set('store',store.id);
+  storeShareUrl.value = url.href;
+  const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const body = encodeURIComponent(`${store.name} · 신천패션타운\n${url.href}`);
+  document.getElementById('shareSms').href = `sms:${isAppleMobile ? '&' : '?'}body=${body}`;
+  shareStatus.textContent = navigator.share
+    ? '휴대폰의 공유 목록에서 카카오톡을 선택하세요.'
+    : '카카오톡에 붙여넣으려면 주소를 복사하세요.';
+  if (!storeShare.open) storeShare.showModal();
+}
+
+async function copyStoreShareUrl(){
+  try {
+    await navigator.clipboard.writeText(storeShareUrl.value);
+    return true;
+  } catch {
+    storeShareUrl.focus();
+    storeShareUrl.select();
+    try { return document.execCommand('copy'); }
+    catch { return false; }
+  }
+}
+
+document.getElementById('shareCopy').onclick = async () => {
+  shareStatus.textContent = await copyStoreShareUrl()
+    ? '매장 링크를 복사했습니다.'
+    : '주소를 선택했습니다. 복사해서 사용하세요.';
+};
+document.getElementById('shareKakao').onclick = async () => {
+  if (navigator.share) {
+    shareStatus.textContent = '공유 목록에서 카카오톡을 선택하세요.';
+    try {
+      const store = STORES.find(s=>s.id===selectedId);
+      await navigator.share({title:store?.name || '신천패션타운 매장',url:storeShareUrl.value});
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  shareStatus.textContent = await copyStoreShareUrl()
+    ? '링크를 복사했습니다. 카카오톡 대화방에 붙여넣으세요.'
+    : '주소를 선택했습니다. 복사한 뒤 카카오톡 대화방에 붙여넣으세요.';
+};
+document.getElementById('closeStoreShare').onclick = backFromOverlay;
+storeShare.addEventListener('cancel',event=>{
+  event.preventDefault();
+  backFromOverlay();
+});
+storeShare.addEventListener('click',event=>{
+  if (event.target === storeShare) backFromOverlay();
+});
 
 function showViewerPhoto(index){
   viewerIndex = (index + viewerPhotos.length) % viewerPhotos.length;
@@ -587,18 +740,42 @@ function showViewerPhoto(index){
   photoViewerImage.src = photo.currentSrc || photo.src;
   photoViewerImage.alt = photo.alt;
   photoViewerCount.textContent = `${viewerIndex+1} / ${viewerPhotos.length}`;
+  const screen = history.state?.sincheonMapScreen;
+  if (photoViewer.open && Number.isInteger(screen?.photoIndex) && screen.photoIndex !== viewerIndex) {
+    saveMapScreen({...screen, photoIndex:viewerIndex}, 'replaceState');
+  }
+}
+
+function openViewer(index){
+  viewerPhotos = [...sheetBody.querySelectorAll('.photo-trigger img')];
+  if (!viewerPhotos[index]) return;
+  photoViewerNav.hidden = viewerPhotos.length < 2;
+  photoViewer.classList.toggle('has-gallery', !photoViewerNav.hidden);
+  showViewerPhoto(index);
+  if (!photoViewer.open) photoViewer.showModal();
 }
 
 sheetBody.addEventListener('click', event => {
+  if (event.target.closest('[data-store-share]')) {
+    const store = STORES.find(s=>s.id===selectedId);
+    if (store && !storeShare.open) {
+      saveMapScreen({storeId:store.id,shareOpen:true},'pushState');
+      openStoreShare(store);
+    }
+    return;
+  }
   const thumbnail = event.target.closest('.photo-trigger')?.querySelector('img');
   if (!thumbnail || photoViewer.open) return;
-  viewerPhotos = [...sheetBody.querySelectorAll('.photo-trigger img')];
-  photoViewerNav.hidden = viewerPhotos.length < 2;
-  photoViewer.classList.toggle('has-gallery', !photoViewerNav.hidden);
-  showViewerPhoto(viewerPhotos.indexOf(thumbnail));
-  photoViewer.showModal();
+  const index = [...sheetBody.querySelectorAll('.photo-trigger img')].indexOf(thumbnail);
+  if (index < 0) return;
+  saveMapScreen({storeId:selectedId, photoIndex:index}, 'pushState');
+  openViewer(index);
 });
-document.getElementById('photoViewerClose').onclick = () => photoViewer.close();
+document.getElementById('photoViewerClose').onclick = backFromOverlay;
+photoViewer.addEventListener('cancel', event => {
+  event.preventDefault();
+  backFromOverlay();
+});
 document.getElementById('photoPrev').onclick = () => showViewerPhoto(viewerIndex - 1);
 document.getElementById('photoNext').onclick = () => showViewerPhoto(viewerIndex + 1);
 photoViewer.addEventListener('keydown', event => {
@@ -621,14 +798,22 @@ photoViewerImage.addEventListener('pointerup', event => {
 });
 photoViewerImage.addEventListener('pointercancel', () => { swipeStart = null; });
 photoViewer.addEventListener('click', event => {
-  if (event.target === photoViewer) photoViewer.close();
+  if (event.target === photoViewer) backFromOverlay();
 });
-photoViewer.addEventListener('close', () => {
+
+function hideViewer(){
+  if (!photoViewer.open) return;
+  photoViewer.close();
   swipeStart = null;
   viewerPhotos = [];
   photoViewerImage.removeAttribute('src');
   photoViewerImage.alt = '';
-});
+}
+
+function escapeText(value){
+  return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')
+    .replaceAll('>','&gt;').replaceAll('"','&quot;');
+}
 
 function openSheet(id){
   const store = STORES.find(s=>s.id===id);
@@ -637,6 +822,15 @@ function openSheet(id){
   const placeUrl = store.naverUrl && store.naverUrl !== '#' ? store.naverUrl : '';
   const searchUrl = 'https://map.naver.com/p/search/' +
     encodeURIComponent([store.name, store.address].filter(Boolean).join(' '));
+  const socialLinks = STORE_SOCIAL_PLATFORMS.map(platform => {
+    const {id,label} = platform;
+    const url = storeSocialUrl(store.social?.[id], platform);
+    if (!url) return '';
+    const glyph = id === 'instagram' ? '<img class="instagram-glyph" src="social-logos/instagram-glyph.png" alt="">' : '';
+    return `<a class="sheet-social-link" href="${escapeText(url)}" target="_blank" rel="noopener noreferrer" aria-label="${label}">
+      ${glyph}<img ${id === 'instagram' ? 'class="instagram-wordmark" ' : ''}src="social-logos/${id}.png" alt="${label}">
+    </a>`;
+  }).join('');
   const cover = store.image
     ? `<button type="button" class="sheet-photo photo-trigger" style="background:${color}" aria-label="대표 사진 크게 보기"><img src="${store.image}" alt="${store.name} 대표 사진"></button>`
     : `<div class="sheet-photo" style="background:${color}">${store.name[0]}</div>`;
@@ -646,13 +840,18 @@ function openSheet(id){
       <div class="sheet-main">
         <div class="sheet-cat">${store.catLabel}</div>
         <div class="sheet-name">${store.name}</div>
+        <button type="button" class="btn btn-secondary sheet-share" data-store-share aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="5.5" r="2.4"/><circle cx="18" cy="18.5" r="2.4"/><path d="m8.2 10.8 7.5-4.1m-7.5 6.5 7.5 4.1"/></svg>
+          공유하기
+        </button>
       </div>
     </div>
-    ${store.description ? `<div class="sheet-desc">${store.description}</div>` : ''}
+    ${store.description ? `<div class="sheet-desc">${escapeText(store.description)}</div>` : ''}
     ${store.positionSource === 'address' ? '<div class="sheet-desc">지도 핀은 주소 기준 위치입니다.</div>' : ''}
     <div class="sheet-info">
-      ${[['주소',store.address],['영업시간',store.hours],['전화',store.phone]].filter(([,value])=>value).map(([label,value])=>`<div class="info-row"><div class="k">${label}</div><div>${value}</div></div>`).join('')}
+      ${[['주소',store.address],['판매 품목',store.products],['영업시간',store.hours],['휴무일',store.holiday],['전화',store.phone]].filter(([,value])=>value).map(([label,value])=>`<div class="info-row"><div class="k">${label}</div><div>${escapeText(value)}</div></div>`).join('')}
     </div>
+    ${socialLinks ? `<nav class="sheet-social" aria-label="매장 SNS">${socialLinks}</nav>` : ''}
     ${store.gallery?.length ? `<div class="store-gallery" aria-label="추가 매장 사진">${store.gallery.map((src,i)=>`
       <button type="button" class="photo-trigger" aria-label="추가 사진 ${i+1} 크게 보기">
         <img src="${src}" loading="lazy" alt="${store.name} 추가 사진 ${i+1}">
@@ -676,8 +875,8 @@ function closeSheetFn(){
   selectedId = null;
   arrangePinLabels();
 }
-document.getElementById('closeSheet').onclick = closeSheetFn;
-sheetBackdrop.onclick = closeSheetFn;
+document.getElementById('closeSheet').onclick = backFromOverlay;
+sheetBackdrop.onclick = backFromOverlay;
 
 const directory = document.getElementById('directory');
 document.getElementById('directoryClose').onclick = () => directory.close();
@@ -688,7 +887,7 @@ browseStoresBtn.onclick = () => {
   list.replaceChildren();
   for (const store of STORES) {
     if (activeCat && store.cat !== activeCat) continue;
-    if (![store.name,store.catLabel].some(value => value.toLowerCase().includes(query))) continue;
+    if (!matchesStoreQuery(store,query)) continue;
     const row = document.createElement('button');
     row.textContent = store.name;
     const detail = document.createElement('small');
@@ -713,8 +912,40 @@ map.on('moveend resize', arrangePinLabels);
 const urlParams = new URLSearchParams(location.search);
 const shortId = urlParams.get('s');
 const requestedStoreId = shortId !== null ? ('store-' + shortId) : urlParams.get('store');
-if (requestedStoreId && STORES.some(s => s.id === requestedStoreId)) {
-  selectStore(requestedStoreId, true);
+
+function restoreMapScreen(screen){
+  const storeId = screen?.storeId;
+  const wantsPhoto = Number.isInteger(screen?.photoIndex);
+  if (!wantsPhoto || storeId !== selectedId) hideViewer();
+  const store = STORES.find(item => item.id === storeId);
+  if (storeShare.open && (!screen?.shareOpen || storeId !== selectedId)) storeShare.close();
+  if (!store) {
+    if (selectedId) closeSheetFn();
+    return;
+  }
+  if (storeId !== selectedId) selectStore(storeId, true, false);
+  if (wantsPhoto) openViewer(screen.photoIndex);
+  if (screen.shareOpen) openStoreShare(store);
+}
+
+window.addEventListener('popstate', event => {
+  backPending = false;
+  restoreMapScreen(event.state?.sincheonMapScreen);
+});
+
+const savedScreen = history.state?.sincheonMapScreen;
+if (savedScreen) {
+  restoreMapScreen(savedScreen);
+} else if (STORES.some(store => store.id === requestedStoreId)) {
+  const storeUrl = location.href;
+  const mapUrl = new URL(storeUrl);
+  mapUrl.searchParams.delete('s');
+  mapUrl.searchParams.delete('store');
+  saveMapScreen({}, 'replaceState', mapUrl);
+  saveMapScreen({storeId:requestedStoreId}, 'pushState', storeUrl);
+  restoreMapScreen(history.state.sincheonMapScreen);
+} else {
+  saveMapScreen({}, 'replaceState');
 }
 
 } // end init()

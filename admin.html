@@ -57,24 +57,35 @@
   #appRoot{display:none;}
 
   #mapPickWrap{
-    position:relative;max-width:480px;margin:0 auto;border:1px solid var(--line);border-radius:10px;
-    overflow:hidden;cursor:crosshair;user-select:none;
+    max-width:760px;max-height:min(68dvh,680px);margin:0 auto;
+    border:1px solid var(--line);border-radius:10px;overflow:auto;background:var(--paper);
   }
-  #mapPickImg{display:block;width:100%;height:auto;}
+  #mapPickStage{
+    position:relative;width:calc(100% * var(--picker-zoom,1));overflow:hidden;
+    cursor:crosshair;user-select:none;
+  }
+  #mapPickPlane{position:absolute;}
+  #mapPickImg{display:block;width:100%;height:100%;pointer-events:none;}
   #mapPickDots{position:absolute;inset:0;pointer-events:none;}
   .map-dot{
     position:absolute;width:12px;height:12px;border-radius:50%;border:2px solid #fff;
     box-shadow:0 1px 3px rgba(0,0,0,.4);transform:translate(-50%,-50%);
   }
   .map-dot.target{width:18px;height:18px;border-color:var(--ink);box-shadow:0 0 0 3px rgba(43,38,32,.35);}
-  #mapPickCoord{
-    position:absolute;top:8px;left:8px;background:rgba(43,38,32,.75);color:#fff;font-size:11px;
-    padding:3px 8px;border-radius:6px;pointer-events:none;display:none;
-  }
-  .img-cell{display:flex;align-items:center;gap:6px;min-width:0;}
-  .img-cell img.thumb{width:36px;height:36px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none;}
-  .img-cell input[type=file]{font-size:11px;flex:1;min-width:0;}
-  .img-cell .hint{font-size:10px;line-height:1.3;color:var(--ink-soft);flex:none;}
+  .map-pick-controls{max-width:760px;margin:0 auto 8px;}
+  .map-pick-controls button{min-height:40px;}
+  #mapPickCoord{margin-left:auto;font-variant-numeric:tabular-nums;}
+  .store-photos,.store-social{margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;}
+  .store-photos summary,.store-social summary{font-size:13px;font-weight:700;cursor:pointer;}
+  .store-social form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px;}
+  .store-social input{flex:1 1 180px;min-width:0;}
+  .photo-editor-list{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;}
+  .photo-editor-card{width:106px;padding:5px;border:1px solid var(--line);border-radius:8px;font-size:11px;}
+  .photo-editor-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px;}
+  .photo-editor-card strong{display:block;margin:4px 0;}
+  .photo-editor-actions{display:flex;gap:3px;flex-wrap:wrap;}
+  .photo-editor-actions button{font-size:11px;padding:5px 6px;min-height:32px;}
+  .store-photos input[type=file]{max-width:100%;font-size:12px;}
 
   .store-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#fffdf8;}
   .store-card.target{outline:2px solid var(--accent);}
@@ -87,11 +98,12 @@
   .store-line .f-phone{grid-column:span 5;}
   .store-line [data-pin]{grid-column:span 4;}
   .store-line [data-del]{grid-column:span 4;}
-  .store-line .f-desc{grid-column:span 10;}
-  .store-line .img-cell{grid-column:span 8;}
-  .store-line .f-naver{grid-column:span 6;}
+  .store-line .f-desc{grid-column:span 15;}
+  .store-line .f-naver{grid-column:span 9;}
   .store-line .f-address{grid-column:span 14;}
   .store-line .f-hours{grid-column:span 10;}
+  .store-line .f-products{grid-column:span 14;}
+  .store-line .f-holiday{grid-column:span 10;}
   .store-line .f-link{grid-column:span 19;color:var(--ink-soft);font-size:12px;}
   .store-line [data-copylink]{grid-column:span 5;}
   .store-line .btn-ghost, .store-line .btn-danger{padding:8px 6px;font-size:12px;white-space:nowrap;}
@@ -108,8 +120,7 @@
     .store-line [data-pin]{grid-column:span 6;}
     .store-line [data-del]{grid-column:span 6;}
     .store-line .f-desc{grid-column:span 12;}
-    .store-line .img-cell{grid-column:span 12;}
-    .store-line .f-naver,.store-line .f-address,.store-line .f-hours{grid-column:span 12;}
+    .store-line .f-naver,.store-line .f-address,.store-line .f-hours,.store-line .f-products,.store-line .f-holiday{grid-column:span 12;}
     .store-line .f-link{grid-column:span 8;}
     .store-line [data-copylink]{grid-column:span 4;}
   }
@@ -151,10 +162,19 @@
         <span id="pinHint" class="hint">점포 목록에서 "여기로" 버튼을 누르면 이 지도에서 위치를 클릭해 옮길 수 있습니다.</span>
       </div>
     </div>
-    <div id="mapPickWrap">
-      <img id="mapPickImg" alt="지도">
-      <div id="mapPickDots"></div>
-      <div id="mapPickCoord"></div>
+    <div class="row map-pick-controls">
+      <button type="button" class="btn-ghost" id="mapPickZoomOut" aria-label="좌표 지도 축소">−</button>
+      <button type="button" class="btn-ghost" id="mapPickZoomIn" aria-label="좌표 지도 확대">+</button>
+      <button type="button" class="btn-ghost" id="mapPickReset">패션타운 보기</button>
+      <span id="mapPickCoord" class="hint"></span>
+    </div>
+    <div id="mapPickWrap" tabindex="0" role="region" aria-label="패션타운 좌표 입력 지도">
+      <div id="mapPickStage">
+        <div id="mapPickPlane">
+          <img id="mapPickImg" alt="패션타운 지도" draggable="false">
+          <div id="mapPickDots"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -178,20 +198,23 @@
       <div id="tokenBox" class="row">
         <input id="repoInput" placeholder="owner/repo" value="wanzanggmail/sc_fashiontown_map">
         <input id="branchInput" placeholder="branch" value="main">
-        <input id="tokenInput" type="password" placeholder="GitHub Personal Access Token (repo 쓰기 권한)">
+        <input id="tokenInput" type="password" placeholder="GitHub 저장 토큰" autocomplete="off">
         <button id="saveTokenBtn" class="btn-ghost">토큰 저장</button>
         <button id="clearTokenBtn" class="btn-ghost">토큰 삭제</button>
       </div>
       <p class="hint">
-        토큰은 이 브라우저의 localStorage에만 저장되며 서버로 전송되지 않습니다(GitHub API 호출에만 사용).
-        <a class="link" href="https://github.com/settings/tokens/new?scopes=repo&description=sc_map_admin" target="_blank" rel="noopener">여기서 발급</a>
-        (fine-grained 토큰이면 해당 저장소에 Contents 읽기/쓰기 권한 부여).
+        <a class="link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">세분화된 토큰 발급</a>
+        시 Resource owner는 <strong>wanzanggmail</strong>, 저장소는 <strong>sc_fashiontown_map</strong>,
+        Repository permissions의 <strong>Contents는 Read and write</strong>로 설정하세요.
+        토큰은 이 브라우저에 저장되며 GitHub API 요청에 사용됩니다.
       </p>
+      <button type="button" id="downloadDraftBtn" class="btn-ghost">수정 내용 백업 (JSON)</button>
     </div>
   </div>
 </main>
 </div>
 
+<script src="store-social.js"></script>
 <script>
 /* =========================================================
    비밀번호 인증 (해시만 저장, 평문 비밀번호는 코드에 없음)
@@ -229,12 +252,6 @@ async function tryAuth(){
 authBtn.onclick = tryAuth;
 authInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryAuth(); });
 
-if (sessionStorage.getItem('sc_admin_authed') === '1') {
-  unlockApp();
-} else {
-  authInput.focus();
-}
-
 const STATUS_EL = document.getElementById('status');
 function setStatus(msg, cls){
   STATUS_EL.textContent = msg;
@@ -253,7 +270,7 @@ document.getElementById('saveTokenBtn').onclick = () => {
   localStorage.setItem('sc_admin_repo', repoInput.value.trim());
   localStorage.setItem('sc_admin_branch', branchInput.value.trim());
   localStorage.setItem('sc_admin_token', tokenInput.value.trim());
-  setStatus('설정 저장됨', 'ok');
+  setStatus('토큰 설정을 저장했습니다. “GitHub에 저장”을 눌러 권한을 확인하세요.', 'ok');
 };
 document.getElementById('clearTokenBtn').onclick = () => {
   localStorage.removeItem('sc_admin_token');
@@ -263,6 +280,10 @@ document.getElementById('clearTokenBtn').onclick = () => {
 
 let data = null;   // { categories, imageSize, illustrationURL, stores }
 let currentSha = null;
+let loadedTarget = '';
+let loadedSnapshot = '';
+const stagedPhotos = new Map();
+let preparingPhotos = false;
 
 const tbody = document.getElementById('tbody');
 const catTbody = document.getElementById('catTbody');
@@ -275,27 +296,54 @@ function ghHeaders(){
   return h;
 }
 
+async function githubWriteError(res){
+  const {message = ''} = await res.json().catch(()=>({}));
+  if (res.status === 401) {
+    return new Error('GitHub 토큰이 만료됐거나 잘못되었습니다. 새 토큰을 입력해 다시 저장하세요.');
+  }
+  if (res.status === 403 && (res.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(message))) {
+    return new Error('GitHub 요청 한도에 도달했습니다. 잠시 뒤 다시 저장하세요.');
+  }
+  if (res.status === 403 && /protected|ruleset|rule violation/i.test(message)) {
+    return new Error('GitHub 브랜치 보호 규칙이 직접 저장을 차단했습니다. ' + message);
+  }
+  if (res.status === 403 || res.status === 404) {
+    return new Error('GitHub 저장 권한을 확인하세요. 토큰에 이 저장소가 선택되어 있고 Contents가 Read and write인지 확인 후 다시 저장하세요.');
+  }
+  if (res.status === 409) {
+    return new Error('GitHub 파일이 다른 곳에서 변경되었습니다. 수정 내용을 백업한 뒤 최신 데이터와 대조하세요.');
+  }
+  return new Error(`${res.status} ${message}`.trim());
+}
+
+function githubDataForEditing(json){
+  return JSON.parse(decodeURIComponent(escape(atob(json.content))));
+}
+
 async function loadData(){
   setStatus('불러오는 중...');
   try {
     const repo = repoInput.value.trim();
     const branch = branchInput.value.trim();
-    const res = await fetch(`https://api.github.com/repos/${repo}/contents/data.json?ref=${branch}`, { headers: ghHeaders() });
+    const res = await fetch(`https://api.github.com/repos/${repo}/contents/data.json?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders() });
     if (!res.ok) throw new Error('GitHub API ' + res.status);
     const json = await res.json();
+    data = githubDataForEditing(json);
     currentSha = json.sha;
-    const content = decodeURIComponent(escape(atob(json.content)));
-    data = JSON.parse(content);
+    loadedTarget = `${repo}@${branch}`;
+    loadedSnapshot = JSON.stringify(data);
     render();
     setStatus('불러오기 완료 (GitHub 기준)', 'ok');
   } catch (err) {
-    // 토큰/네트워크 문제 시, 같은 폴더의 data.json으로 폴백 (읽기 전용)
+    // GitHub를 불러오지 못하면 배포본을 사용하고, 저장 시 원격 내용과 대조합니다.
     try {
       const res2 = await fetch('data.json?_=' + Date.now());
       data = await res2.json();
       currentSha = null;
+      loadedTarget = `${repoInput.value.trim()}@${branchInput.value.trim()}`;
+      loadedSnapshot = JSON.stringify(data);
       render();
-      setStatus('로컬 data.json 불러옴 (GitHub 저장 불가, 토큰 확인 필요)', 'err');
+      setStatus('게시된 매장 데이터를 불러왔습니다. 저장하려면 GitHub 토큰을 확인하세요.', 'err');
     } catch (err2) {
       setStatus('불러오기 실패: ' + err.message, 'err');
     }
@@ -303,7 +351,9 @@ async function loadData(){
 }
 
 function render(){
+  stagedPhotos.clear();
   mapPickImg.src = data.illustrationURL || "map-illustration.png";
+  setupMapPicker();
   renderCats();
   renderStores();
 }
@@ -348,15 +398,23 @@ function escapeInput(value){
   return (value ?? '').replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 }
 
+const storeNameOrder = new Intl.Collator('ko', {numeric:true});
+
+function compareStoreNames(a,b){
+  return storeNameOrder.compare(data.stores[a].name.trim(), data.stores[b].name.trim()) || a - b;
+}
+
 function renderStores(){
   tbody.innerHTML = '';
   countLabel.textContent = data.stores.length;
-  data.stores.forEach((s, idx) => {
+  const stores = data.stores.map((store, idx) => ({store, idx}));
+  stores.sort((a,b) => compareStoreNames(a.idx,b.idx));
+  stores.forEach(({store:s, idx}) => {
     const card = document.createElement('div');
     card.className = 'store-card' + (idx === pinTargetIdx ? ' target' : '');
     card.innerHTML = `
       <div class="store-line">
-        <input class="f-name" data-idx="${idx}" data-f="name" value="${s.name}" placeholder="점포명">
+        <input class="f-name" data-idx="${idx}" data-f="name" value="${escapeInput(s.name)}" placeholder="점포명">
         <select class="f-cat" data-idx="${idx}" data-f="cat">${catOptions(s.cat)}</select>
         <input class="f-x" data-idx="${idx}" data-f="x" type="number" value="${s.x ?? ''}" placeholder="X">
         <input class="f-y" data-idx="${idx}" data-f="y" type="number" value="${s.y ?? ''}" placeholder="Y">
@@ -365,12 +423,7 @@ function renderStores(){
         <button class="btn-danger" data-del="${idx}">삭제</button>
       </div>
       <div class="store-line">
-        <input class="f-desc" data-idx="${idx}" data-f="description" value="${s.description||''}" placeholder="점포 설명">
-        <div class="img-cell">
-          <img class="thumb" data-thumb="${idx}" src="${s.image||''}" style="${s.image?'':'display:none'}">
-          <input type="file" accept="image/*" data-imgidx="${idx}">
-          <div class="hint">권장 800×800px 이상<br>(정사각형, 자동 480px로 축소)</div>
-        </div>
+        <input class="f-desc" data-idx="${idx}" data-f="description" value="${escapeInput(s.description)}" placeholder="점포 설명">
         <input class="f-naver" data-idx="${idx}" data-f="naverUrl" value="${s.naverUrl||''}" placeholder="네이버 URL">
       </div>
       <div class="store-line">
@@ -378,10 +431,40 @@ function renderStores(){
         <input class="f-hours" data-idx="${idx}" data-f="hours" value="${escapeInput(s.hours)}" placeholder="영업시간" aria-label="영업시간">
       </div>
       <div class="store-line">
+        <input class="f-products" data-idx="${idx}" data-f="products" value="${escapeInput(s.products)}" placeholder="주요 판매 품목" aria-label="주요 판매 품목">
+        <input class="f-holiday" data-idx="${idx}" data-f="holiday" value="${escapeInput(s.holiday)}" placeholder="휴무일" aria-label="휴무일">
+      </div>
+      <div class="store-line">
         <input class="f-link" data-linkidx="${idx}" value="${storeLinkUrl(s.id)}" readonly>
         <button class="btn-ghost" data-copylink="${idx}">🔗 링크 복사</button>
       </div>
+      <details class="store-social">
+        <summary>SNS 링크</summary>
+        <form novalidate>
+          <select aria-label="SNS 플랫폼">
+            ${STORE_SOCIAL_PLATFORMS.map(({id,label}) => `<option value="${id}">${label}</option>`).join('')}
+          </select>
+          <input type="url" placeholder="SNS 링크 주소" aria-label="SNS 링크 주소">
+          <button type="submit" class="btn-ghost">적용</button>
+          <button type="button" class="btn-danger" hidden>삭제</button>
+        </form>
+        <div class="hint">플랫폼별로 링크 1개를 등록할 수 있습니다. 적용한 뒤 ‘GitHub에 저장’을 누르면 매장 상세에 표시됩니다.</div>
+      </details>
+      <details class="store-photos" data-photo-store="${idx}">
+        <summary></summary>
+        <div class="photo-editor-list"></div>
+        <input type="file" accept="image/*" multiple aria-label="매장 사진 추가">
+        <div class="hint">대표 포함 최대 6장. 선택한 사진과 변경한 순서는 ‘GitHub에 저장’을 누르면 반영됩니다.</div>
+      </details>
     `;
+    setupSocialEditor(card.querySelector('.store-social'),s);
+    renderPhotoEditor(card.querySelector('.store-photos'),s);
+    card.querySelector('.f-name').onchange = () => {
+      const nextCard = Array.from(tbody.children).find(other =>
+        compareStoreNames(idx, Number(other.querySelector('.f-name').dataset.idx)) < 0
+      ) || null;
+      if (card.nextElementSibling !== nextCard) tbody.insertBefore(card, nextCard);
+    };
     tbody.appendChild(card);
   });
   tbody.querySelectorAll('input[data-f],select[data-f]').forEach(el => {
@@ -394,9 +477,6 @@ function renderStores(){
       else data.stores[idx][f] = el.value;
       if (f === 'x' || f === 'y' || f === 'cat') renderMapDots();
     };
-  });
-  tbody.querySelectorAll('[data-imgidx]').forEach(inp => {
-    inp.onchange = () => handleImageSelect(inp);
   });
   tbody.querySelectorAll('[data-copylink]').forEach(btn => {
     btn.onclick = async () => {
@@ -415,6 +495,7 @@ function renderStores(){
       const idx = Number(btn.dataset.del);
       data.stores.splice(idx, 1);
       if (pinTargetIdx === idx) pinTargetIdx = null;
+      else if (pinTargetIdx !== null && pinTargetIdx > idx) pinTargetIdx--;
       renderStores();
     };
   });
@@ -427,11 +508,55 @@ function renderStores(){
         : `"${data.stores[idx].name}" 위치를 아래 지도에서 클릭하세요.`;
       renderStores();
       if (pinTargetIdx !== null) {
-        document.getElementById('mapPickWrap').scrollIntoView({behavior:'smooth', block:'center'});
+        jumpToMapPicker();
       }
     };
   });
   renderMapDots();
+}
+
+function setupSocialEditor(panel, store){
+  const selector = panel.querySelector('select');
+  const input = panel.querySelector('input');
+  const remove = panel.querySelector('button[type=button]');
+
+  function refresh(){
+    const id = selector.value;
+    input.value = store.social?.[id] || '';
+    input.setCustomValidity('');
+    remove.hidden = !input.value;
+    const registered = [];
+    STORE_SOCIAL_PLATFORMS.forEach(({id,label}, index) => {
+      const saved = Boolean(store.social?.[id]);
+      selector.options[index].textContent = saved ? label + ' (등록됨)' : label;
+      if (saved) registered.push(label);
+    });
+    panel.querySelector('summary').textContent = registered.length
+      ? 'SNS 링크 · ' + registered.join(', ')
+      : 'SNS 링크';
+  }
+
+  selector.onchange = refresh;
+  input.oninput = () => input.setCustomValidity('');
+  panel.querySelector('form').onsubmit = event => {
+    event.preventDefault();
+    const platform = STORE_SOCIAL_PLATFORMS[selector.selectedIndex];
+    const url = storeSocialUrl(input.value, platform);
+    if (!url) {
+      input.setCustomValidity(platform.label + '의 링크 주소를 입력해주세요.');
+      input.reportValidity();
+      return;
+    }
+    store.social ??= {};
+    store.social[platform.id] = url;
+    refresh();
+  };
+  remove.onclick = () => {
+    delete store.social[selector.value];
+    if (Object.keys(store.social).length === 0) delete store.social;
+    refresh();
+  };
+  refresh();
 }
 
 /* =========================================================
@@ -439,10 +564,73 @@ function renderStores(){
 ========================================================= */
 let pinTargetIdx = null; // null이면 지도 클릭이 무시됨 ("여기로" 버튼으로 활성화)
 const mapPickWrap = document.getElementById('mapPickWrap');
+const mapPickStage = document.getElementById('mapPickStage');
+const mapPickPlane = document.getElementById('mapPickPlane');
 const mapPickImg = document.getElementById('mapPickImg');
 const mapPickDots = document.getElementById('mapPickDots');
 const mapPickCoord = document.getElementById('mapPickCoord');
 const pinHintEl = document.getElementById('pinHint');
+const pickerZoomIn = document.getElementById('mapPickZoomIn');
+const pickerZoomOut = document.getElementById('mapPickZoomOut');
+let pickerCrop;
+let pickerZoom = 1;
+
+function setupMapPicker(){
+  const {w,h} = data.imageSize;
+  pickerCrop = data.illustrationURL?.split('?')[0] === 'map-portrait.svg' && w === 1120 && h === 2110
+    ? {left:500,top:610,width:235,height:455}
+    : {left:0,top:0,width:w,height:h};
+  const {left,top,width,height} = pickerCrop;
+  mapPickStage.style.aspectRatio = `${width} / ${height}`;
+  Object.assign(mapPickPlane.style,{
+    left:`${-left / width * 100}%`,
+    top:`${-top / height * 100}%`,
+    width:`${w / width * 100}%`,
+    height:`${h / height * 100}%`
+  });
+  setPickerZoom(1);
+}
+
+function pickerCenter(){
+  const {left,top,width,height} = pickerCrop;
+  return {x:left + width/2,y:top + height/2};
+}
+
+function centerMapPicker(point){
+  const {left,top,width,height} = pickerCrop;
+  mapPickWrap.scrollLeft = (point.x - left) / width * mapPickStage.offsetWidth - mapPickWrap.clientWidth/2;
+  mapPickWrap.scrollTop = (point.y - top) / height * mapPickStage.offsetHeight - mapPickWrap.clientHeight/2;
+}
+
+function setPickerZoom(value, point = pickerCenter()){
+  pickerZoom = Math.max(1,Math.min(3,value));
+  mapPickStage.style.setProperty('--picker-zoom',pickerZoom);
+  pickerZoomIn.disabled = pickerZoom >= 3;
+  pickerZoomOut.disabled = pickerZoom <= 1;
+  centerMapPicker(point);
+}
+
+function zoomMapPicker(factor){
+  if (!pickerCrop) return;
+  const {left,top,width,height} = pickerCrop;
+  const point = {
+    x:left + (mapPickWrap.scrollLeft + mapPickWrap.clientWidth/2) / mapPickStage.offsetWidth * width,
+    y:top + (mapPickWrap.scrollTop + mapPickWrap.clientHeight/2) / mapPickStage.offsetHeight * height
+  };
+  setPickerZoom(pickerZoom * factor,point);
+}
+
+function jumpToMapPicker(){
+  const store = data.stores[pinTargetIdx];
+  centerMapPicker(Number.isFinite(store?.x) && Number.isFinite(store?.y) ? store : pickerCenter());
+  mapPickWrap.scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+pickerZoomIn.onclick = () => zoomMapPicker(1.35);
+pickerZoomOut.onclick = () => zoomMapPicker(1/1.35);
+document.getElementById('mapPickReset').onclick = () => {
+  if (pickerCrop) setPickerZoom(1);
+};
 
 function renderMapDots(){
   if (!data) return;
@@ -460,25 +648,28 @@ function renderMapDots(){
   });
 }
 
-mapPickWrap.addEventListener('mousemove', (e) => {
-  if (!data) return;
-  const rect = mapPickImg.getBoundingClientRect();
-  const x = Math.round((e.clientX - rect.left) / rect.width * data.imageSize.w);
-  const y = Math.round((e.clientY - rect.top) / rect.height * data.imageSize.h);
-  mapPickCoord.textContent = `X:${x} Y:${y}`;
-  mapPickCoord.style.display = 'block';
-});
-mapPickWrap.addEventListener('mouseleave', () => { mapPickCoord.style.display = 'none'; });
+function mapPickPosition(event){
+  const rect = mapPickPlane.getBoundingClientRect();
+  return {
+    x:Math.round((event.clientX - rect.left) / rect.width * data.imageSize.w),
+    y:Math.round((event.clientY - rect.top) / rect.height * data.imageSize.h)
+  };
+}
 
-mapPickWrap.addEventListener('click', (e) => {
-  if (!data) return;
+mapPickStage.addEventListener('mousemove', (e) => {
+  if (!pickerCrop) return;
+  const {x,y} = mapPickPosition(e);
+  mapPickCoord.textContent = `X:${x} Y:${y}`;
+});
+mapPickStage.addEventListener('mouseleave', () => { mapPickCoord.textContent = ''; });
+
+mapPickStage.addEventListener('click', (e) => {
+  if (!pickerCrop || !mapPickImg.naturalWidth) return;
   if (pinTargetIdx === null || !data.stores[pinTargetIdx]) {
     pinHintEl.textContent = '먼저 점포 목록에서 "여기로" 버튼을 눌러 옮길 점포를 선택하세요.';
     return;
   }
-  const rect = mapPickImg.getBoundingClientRect();
-  const x = Math.round((e.clientX - rect.left) / rect.width * data.imageSize.w);
-  const y = Math.round((e.clientY - rect.top) / rect.height * data.imageSize.h);
+  const {x,y} = mapPickPosition(e);
   const store = data.stores[pinTargetIdx];
   store.x = x; store.y = y;
   delete store.positionSource;
@@ -488,25 +679,80 @@ mapPickWrap.addEventListener('click', (e) => {
 });
 
 document.getElementById('addBtn').onclick = () => {
+  if (!pickerCrop) return;
   const idx = data.stores.length;
+  const {x,y} = pickerCenter();
   data.stores.push({
     id: 'store-' + Date.now(),
     name: '새 점포',
     cat: data.categories[0] ? data.categories[0].id : '',
-    x: Math.round(data.imageSize.w/2), y: Math.round(data.imageSize.h/2),
+    x: Math.round(x), y: Math.round(y),
     phone: '', description: '', image: '', naverUrl: '#'
   });
   pinTargetIdx = idx;
   pinHintEl.textContent = '"새 점포" 위치를 아래 지도에서 클릭하세요.';
   renderStores();
-  tbody.lastElementChild && tbody.lastElementChild.querySelector('input').focus();
-  document.getElementById('mapPickWrap').scrollIntoView({behavior:'smooth', block:'center'});
+  tbody.querySelector(`[data-idx="${idx}"][data-f="name"]`).focus();
+  jumpToMapPicker();
 };
 
 /* =========================================================
    이미지 업로드 (리사이즈 후 GitHub에 파일로 저장)
 ========================================================= */
-const IMG_MAX_SIZE = 480; // 모바일에 적당한 썸네일 해상도
+const IMG_MAX_SIZE = 1080;
+const MAX_STORE_PHOTOS = 6;
+
+function storePhotos(store){
+  return [...new Set([store.image,...(store.gallery || [])].filter(Boolean))];
+}
+
+function renderPhotoEditor(panel, store){
+  const photos = storePhotos(store);
+  panel.querySelector('summary').textContent = `사진 관리 · ${photos.length} / ${MAX_STORE_PHOTOS}`;
+  panel.querySelector('input').disabled = photos.length >= MAX_STORE_PHOTOS;
+  panel.querySelector('.photo-editor-list').innerHTML = photos.map((path,index)=>{
+    const label = index ? `추가 ${index}` : '대표';
+    const source = stagedPhotos.get(path)?.preview || path;
+    return `<div class="photo-editor-card">
+      <img loading="lazy" src="${escapeInput(source)}" alt="${label} 사진">
+      <strong>${label}</strong>
+      <div class="photo-editor-actions">
+        ${index ? `<button type="button" class="btn-ghost" data-photo-action="cover" data-photo-index="${index}">대표로</button>` : ''}
+        ${index > 1 ? `<button type="button" class="btn-ghost" data-photo-action="earlier" data-photo-index="${index}" aria-label="추가 ${index} 사진을 앞으로">↑</button>` : ''}
+        ${index > 0 && index < photos.length-1 ? `<button type="button" class="btn-ghost" data-photo-action="later" data-photo-index="${index}" aria-label="추가 ${index} 사진을 뒤로">↓</button>` : ''}
+        <button type="button" class="btn-ghost" data-photo-action="remove" data-photo-index="${index}" aria-label="${label} 사진 제거">제거</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setStorePhotos(store, photos){
+  for (const path of storePhotos(store)) {
+    if (!photos.includes(path)) stagedPhotos.delete(path);
+  }
+  store.image = photos[0] || '';
+  store.gallery = photos.slice(1);
+  const index = data.stores.indexOf(store);
+  const panel = tbody.querySelector(`[data-photo-store="${index}"]`);
+  if (panel) renderPhotoEditor(panel,store);
+}
+
+tbody.addEventListener('click', event=>{
+  const button = event.target.closest('[data-photo-action]');
+  if (!button || preparingPhotos || saveBtn.disabled) return;
+  const store = data.stores[button.closest('[data-photo-store]').dataset.photoStore];
+  const photos = storePhotos(store);
+  const index = Number(button.dataset.photoIndex);
+  const action = button.dataset.photoAction;
+  if (action === 'remove') photos.splice(index,1);
+  else if (action === 'cover') photos.unshift(photos.splice(index,1)[0]);
+  else {
+    const next = index + (action === 'earlier' ? -1 : 1);
+    [photos[index],photos[next]] = [photos[next],photos[index]];
+  }
+  setStorePhotos(store,photos);
+  setStatus('사진을 수정했습니다. “GitHub에 저장”을 누르면 반영됩니다.');
+});
 
 function resizeImageToDataURL(file, maxSize){
   return new Promise((resolve, reject) => {
@@ -518,7 +764,7 @@ function resizeImageToDataURL(file, maxSize){
       img.onload = () => {
         let w = img.naturalWidth, h = img.naturalHeight;
         const scale = Math.min(1, maxSize / Math.max(w, h));
-        w = Math.round(w * scale); h = Math.round(h * scale);
+        w = Math.max(1,Math.round(w * scale)); h = Math.max(1,Math.round(h * scale));
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
         canvas.getContext('2d').drawImage(img, 0, 0, w, h);
@@ -530,90 +776,152 @@ function resizeImageToDataURL(file, maxSize){
   });
 }
 
-async function uploadFileToGithub(path, base64Content, message){
-  const token = tokenInput.value.trim();
-  if (!token) throw new Error('GitHub 토큰이 필요합니다');
-  const repo = repoInput.value.trim();
-  const branch = branchInput.value.trim();
-  let sha;
-  try {
-    const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?ref=${branch}`, { headers: ghHeaders() });
-    if (res.ok) sha = (await res.json()).sha;
-  } catch (e) { /* 파일이 없으면 무시 */ }
-  const body = { message, content: base64Content, branch };
-  if (sha) body.sha = sha;
-  const res2 = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+async function uploadStagedPhoto(path, photo, repo, branch, headers){
+  const endpoint = `https://api.github.com/repos/${repo}/contents/${path}`;
+  const existing = await fetch(`${endpoint}?ref=${encodeURIComponent(branch)}`,{headers});
+  // Content-based filenames allow the same upload to be retried without rewriting an image.
+  if (existing.ok) return;
+  if (existing.status !== 404) throw await githubWriteError(existing);
+  const body = {message:'admin: upload store photo',content:photo.preview.split(',')[1],branch};
+  const res = await fetch(endpoint, {
     method: 'PUT',
-    headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+    headers: {...headers,'Content-Type':'application/json'},
     body: JSON.stringify(body)
   });
-  if (!res2.ok) {
-    const errBody = await res2.json().catch(()=>({}));
-    throw new Error(res2.status + ' ' + (errBody.message || ''));
-  }
+  if (!res.ok) throw await githubWriteError(res);
 }
 
-async function handleImageSelect(inp){
-  const idx = Number(inp.dataset.imgidx);
-  const file = inp.files[0];
-  if (!file) return;
-  setStatus('이미지 리사이즈 중...');
+tbody.addEventListener('change', async event=>{
+  const input = event.target;
+  if (!input.matches('.store-photos input[type=file]')) return;
+  const files = [...input.files];
+  input.value = '';
+  if (!files.length || preparingPhotos || saveBtn.disabled) return;
+  const store = data.stores[input.closest('[data-photo-store]').dataset.photoStore];
+  const photos = storePhotos(store);
+  const slots = MAX_STORE_PHOTOS - photos.length;
+  if (files.length > slots) {
+    setStatus(`이 매장에는 사진을 ${slots}장 더 추가할 수 있습니다. 선택한 사진 수를 줄여주세요.`,'err');
+    return;
+  }
+  preparingPhotos = true;
+  const prepared = new Map();
+  let duplicate = 0;
+  setStatus('선택한 사진을 준비하는 중...');
   try {
-    const dataUrl = await resizeImageToDataURL(file, IMG_MAX_SIZE);
-    const thumb = document.querySelector(`img[data-thumb="${idx}"]`);
-    if (thumb) { thumb.src = dataUrl; thumb.style.display = 'block'; }
-
-    setStatus('GitHub에 이미지 업로드 중...');
-    const path = `images/${data.stores[idx].id}.jpg`;
-    const base64 = dataUrl.split(',')[1];
-    await uploadFileToGithub(path, base64, `admin: upload image for ${data.stores[idx].name}`);
-    data.stores[idx].image = path;
-    setStatus('이미지 업로드 완료 ✓ ("GitHub에 저장"을 눌러 목록 정보도 저장하세요)', 'ok');
+    for (const file of files) {
+      const preview = await resizeImageToDataURL(file,IMG_MAX_SIZE);
+      const hash = await sha256Hex(preview);
+      const path = `images/${store.id}-${hash.slice(0,20)}.jpg`;
+      if (photos.includes(path) || prepared.has(path)) duplicate++;
+      else prepared.set(path,{preview,uploaded:false});
+    }
+    if (!data.stores.includes(store)) return;
+    for (const [path,photo] of prepared) stagedPhotos.set(path,photo);
+    setStorePhotos(store,[...photos,...prepared.keys()]);
+    setStatus(`사진 ${prepared.size}장 추가${duplicate ? ` · 중복 ${duplicate}장 제외` : ''}. “GitHub에 저장”을 누르면 반영됩니다.`,'ok');
   } catch (err) {
-    setStatus('이미지 업로드 실패: ' + err.message, 'err');
+    setStatus('사진 준비 실패: ' + err.message,'err');
+  } finally {
+    preparingPhotos = false;
   }
-}
+});
 
-document.getElementById('reloadBtn').onclick = loadData;
+document.getElementById('reloadBtn').onclick = () => {
+  if (preparingPhotos || saveBtn.disabled) return;
+  if ([...stagedPhotos.values()].some(photo=>!photo.uploaded) &&
+      !confirm('아직 저장하지 않은 사진이 있습니다. 데이터를 다시 불러올까요?')) return;
+  loadData();
+};
 
 const githubSettingsToggle = document.getElementById('githubSettingsToggle');
 const githubSettingsBody = document.getElementById('githubSettingsBody');
+function showGithubSettings(open){
+  githubSettingsBody.style.display = open ? 'block' : 'none';
+  githubSettingsToggle.textContent = open ? '닫기' : '열기';
+}
 githubSettingsToggle.onclick = () => {
-  const isOpen = githubSettingsBody.style.display !== 'none';
-  githubSettingsBody.style.display = isOpen ? 'none' : 'block';
-  githubSettingsToggle.textContent = isOpen ? '열기' : '닫기';
+  showGithubSettings(githubSettingsBody.style.display === 'none');
+};
+document.getElementById('downloadDraftBtn').onclick = () => {
+  if (!data) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'sc-fashiontown-data-backup.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
-document.getElementById('saveBtn').onclick = async () => {
+const saveBtn = document.getElementById('saveBtn');
+saveBtn.onclick = async () => {
+  if (saveBtn.disabled) return;
+  if (preparingPhotos) { setStatus('사진 준비가 끝난 뒤 저장하세요.','err'); return; }
   const token = tokenInput.value.trim();
   const repo = repoInput.value.trim();
   const branch = branchInput.value.trim();
-  if (!token) { setStatus('저장하려면 GitHub 토큰이 필요합니다', 'err'); return; }
+  if (!data) { setStatus('먼저 매장 데이터를 불러오세요.', 'err'); return; }
+  if (!token) {
+    showGithubSettings(true);
+    setStatus('저장하려면 GitHub 토큰이 필요합니다.', 'err');
+    return;
+  }
+  if (`${repo}@${branch}` !== loadedTarget) {
+    showGithubSettings(true);
+    setStatus('데이터를 불러온 저장소와 브랜치로 되돌린 뒤 다시 저장하세요.', 'err');
+    return;
+  }
+  saveBtn.disabled = true;
   setStatus('저장 중...');
   try {
-    const content = btoa(unescape(encodeURIComponent(JSON.stringify(data, null, 2) + '\n')));
+    const endpoint = `https://api.github.com/repos/${repo}/contents/data.json`;
+    const headers = ghHeaders();
+    const snapshot = JSON.stringify(data,null,2)+'\n';
+    const uploads = [...new Set(data.stores.flatMap(storePhotos))]
+      .filter(path=>stagedPhotos.has(path) && !stagedPhotos.get(path).uploaded);
+    if (!currentSha) {
+      const latest = await fetch(`${endpoint}?ref=${encodeURIComponent(branch)}`, {headers});
+      if (!latest.ok) throw await githubWriteError(latest);
+      const json = await latest.json();
+      if (JSON.stringify(githubDataForEditing(json)) !== loadedSnapshot) {
+        throw new Error('GitHub 원본이 화면을 열었을 때와 다릅니다. 수정 내용을 백업한 뒤 최신 데이터와 대조하세요.');
+      }
+      currentSha = json.sha;
+    }
+    for (const [i,path] of uploads.entries()) {
+      setStatus(`사진 업로드 중 (${i+1}/${uploads.length})...`);
+      await uploadStagedPhoto(path,stagedPhotos.get(path),repo,branch,headers);
+    }
+    setStatus('매장 데이터 저장 중...');
+    const content = btoa(unescape(encodeURIComponent(snapshot)));
     const body = {
       message: 'admin: update data.json',
       content,
       branch
     };
     if (currentSha) body.sha = currentSha;
-    const res = await fetch(`https://api.github.com/repos/${repo}/contents/data.json`, {
+    const res = await fetch(endpoint, {
       method: 'PUT',
-      headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+      headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    if (!res.ok) {
-      const errBody = await res.json().catch(()=>({}));
-      throw new Error(res.status + ' ' + (errBody.message || ''));
-    }
+    if (!res.ok) throw await githubWriteError(res);
     const json = await res.json();
     currentSha = json.content.sha;
+    for (const path of uploads) stagedPhotos.get(path).uploaded = true;
     setStatus('GitHub에 저장 완료 ✓ (Pages 반영까지 1~2분 소요)', 'ok');
   } catch (err) {
-    setStatus('저장 실패: ' + err.message, 'err');
+    showGithubSettings(true);
+    setStatus('저장 실패: ' + err.message + ' 현재 편집 내용은 이 화면에 남아 있습니다.', 'err');
+  } finally {
+    saveBtn.disabled = false;
   }
 };
+if (sessionStorage.getItem('sc_admin_authed') === '1') {
+  unlockApp();
+} else {
+  authInput.focus();
+}
 </script>
 </body>
 </html>

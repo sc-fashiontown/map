@@ -185,8 +185,21 @@
   .info-row{display:flex;gap:10px;font-size:14px;color:var(--ink);padding:6px 0;align-items:flex-start;}
   .info-row .k{flex:none;width:64px;color:var(--ink-soft);font-weight:600;}
   .sheet-actions{display:flex;gap:8px;margin-top:16px;}
-  .sheet-social{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;}
-  .sheet-social .btn{flex:0 1 auto;min-height:44px;}
+  .sheet-social{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));
+    gap:8px;max-width:660px;margin-top:16px;
+  }
+  .sheet-social-link{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    min-width:0;min-height:60px;padding:10px 14px;
+    border:1px solid var(--line);border-radius:12px;background:#fff;
+    color:var(--ink);text-decoration:none;
+  }
+  .sheet-social-link:hover{border-color:var(--ink-soft);}
+  .sheet-social-link:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
+  .sheet-social-link img{display:block;width:auto;max-width:100%;height:32px;object-fit:contain;}
+  .sheet-social-link .instagram-glyph{flex:none;width:28px;height:28px;}
+  .sheet-social-link .instagram-wordmark{max-width:calc(100% - 36px);height:29px;}
   .btn{
     flex:1;text-align:center;padding:12px;border-radius:12px;font-weight:700;font-size:14px;
     border:none;cursor:pointer;text-decoration:none;display:block;
@@ -808,8 +821,13 @@ function openSheet(id){
   const searchUrl = 'https://map.naver.com/p/search/' +
     encodeURIComponent([store.name, store.address].filter(Boolean).join(' '));
   const socialLinks = STORE_SOCIAL_PLATFORMS.map(platform => {
-    const url = storeSocialUrl(store.social?.[platform.id], platform);
-    return url ? `<a class="btn btn-secondary" href="${escapeText(url)}" target="_blank" rel="noopener noreferrer">${platform.label}</a>` : '';
+    const {id,label} = platform;
+    const url = storeSocialUrl(store.social?.[id], platform);
+    if (!url) return '';
+    const glyph = id === 'instagram' ? '<img class="instagram-glyph" src="social-logos/instagram-glyph.png" alt="">' : '';
+    return `<a class="sheet-social-link" href="${escapeText(url)}" target="_blank" rel="noopener noreferrer" aria-label="${label}">
+      ${glyph}<img ${id === 'instagram' ? 'class="instagram-wordmark" ' : ''}src="social-logos/${id}.png" alt="${label}">
+    </a>`;
   }).join('');
   const cover = store.image
     ? `<button type="button" class="sheet-photo photo-trigger" style="background:${color}" aria-label="대표 사진 크게 보기"><img src="${store.image}" alt="${store.name} 대표 사진"></button>`

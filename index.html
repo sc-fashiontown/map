@@ -186,20 +186,22 @@
   .info-row .k{flex:none;width:64px;color:var(--ink-soft);font-weight:600;}
   .sheet-actions{display:flex;gap:8px;margin-top:16px;}
   .sheet-social{
-    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));
-    gap:8px;max-width:660px;margin-top:16px;
+    display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+    gap:clamp(4px,1.4vw,8px);max-width:660px;margin-top:16px;
   }
   .sheet-social-link{
-    display:flex;align-items:center;justify-content:center;gap:8px;
-    min-width:0;min-height:60px;padding:10px 14px;
+    display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.2vw,8px);
+    min-width:0;min-height:clamp(48px,8vw,60px);padding:8px clamp(4px,1.4vw,14px);
     border:1px solid var(--line);border-radius:12px;background:#fff;
     color:var(--ink);text-decoration:none;
   }
   .sheet-social-link:hover{border-color:var(--ink-soft);}
   .sheet-social-link:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
-  .sheet-social-link img{display:block;width:auto;max-width:100%;height:32px;object-fit:contain;}
-  .sheet-social-link .instagram-glyph{flex:none;width:28px;height:28px;}
-  .sheet-social-link .instagram-wordmark{max-width:calc(100% - 36px);height:29px;}
+  .sheet-social-link img{
+    display:block;min-width:0;width:150px;max-width:100%;height:auto;max-height:32px;object-fit:contain;
+  }
+  .sheet-social-link .instagram-glyph{flex:none;width:28px;max-width:18%;}
+  .sheet-social-link .instagram-wordmark{width:132px;max-height:29px;}
   .btn{
     flex:1;text-align:center;padding:12px;border-radius:12px;font-weight:700;font-size:14px;
     border:none;cursor:pointer;text-decoration:none;display:block;

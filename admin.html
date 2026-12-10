@@ -75,8 +75,10 @@
   .map-pick-controls{max-width:760px;margin:0 auto 8px;}
   .map-pick-controls button{min-height:40px;}
   #mapPickCoord{margin-left:auto;font-variant-numeric:tabular-nums;}
-  .store-photos{margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;}
-  .store-photos summary{font-size:13px;font-weight:700;cursor:pointer;}
+  .store-photos,.store-social{margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;}
+  .store-photos summary,.store-social summary{font-size:13px;font-weight:700;cursor:pointer;}
+  .store-social form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px;}
+  .store-social input{flex:1 1 180px;min-width:0;}
   .photo-editor-list{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;}
   .photo-editor-card{width:106px;padding:5px;border:1px solid var(--line);border-radius:8px;font-size:11px;}
   .photo-editor-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px;}
@@ -212,6 +214,7 @@
 </main>
 </div>
 
+<script src="store-social.js"></script>
 <script>
 /* =========================================================
    비밀번호 인증 (해시만 저장, 평문 비밀번호는 코드에 없음)
@@ -395,15 +398,23 @@ function escapeInput(value){
   return (value ?? '').replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 }
 
+const storeNameOrder = new Intl.Collator('ko', {numeric:true});
+
+function compareStoreNames(a,b){
+  return storeNameOrder.compare(data.stores[a].name.trim(), data.stores[b].name.trim()) || a - b;
+}
+
 function renderStores(){
   tbody.innerHTML = '';
   countLabel.textContent = data.stores.length;
-  data.stores.forEach((s, idx) => {
+  const stores = data.stores.map((store, idx) => ({store, idx}));
+  stores.sort((a,b) => compareStoreNames(a.idx,b.idx));
+  stores.forEach(({store:s, idx}) => {
     const card = document.createElement('div');
     card.className = 'store-card' + (idx === pinTargetIdx ? ' target' : '');
     card.innerHTML = `
       <div class="store-line">
-        <input class="f-name" data-idx="${idx}" data-f="name" value="${s.name}" placeholder="점포명">
+        <input class="f-name" data-idx="${idx}" data-f="name" value="${escapeInput(s.name)}" placeholder="점포명">
         <select class="f-cat" data-idx="${idx}" data-f="cat">${catOptions(s.cat)}</select>
         <input class="f-x" data-idx="${idx}" data-f="x" type="number" value="${s.x ?? ''}" placeholder="X">
         <input class="f-y" data-idx="${idx}" data-f="y" type="number" value="${s.y ?? ''}" placeholder="Y">
@@ -427,6 +438,18 @@ function renderStores(){
         <input class="f-link" data-linkidx="${idx}" value="${storeLinkUrl(s.id)}" readonly>
         <button class="btn-ghost" data-copylink="${idx}">🔗 링크 복사</button>
       </div>
+      <details class="store-social">
+        <summary>SNS 링크</summary>
+        <form novalidate>
+          <select aria-label="SNS 플랫폼">
+            ${STORE_SOCIAL_PLATFORMS.map(({id,label}) => `<option value="${id}">${label}</option>`).join('')}
+          </select>
+          <input type="url" placeholder="SNS 링크 주소" aria-label="SNS 링크 주소">
+          <button type="submit" class="btn-ghost">적용</button>
+          <button type="button" class="btn-danger" hidden>삭제</button>
+        </form>
+        <div class="hint">플랫폼별로 링크 1개를 등록할 수 있습니다. 적용한 뒤 ‘GitHub에 저장’을 누르면 매장 상세에 표시됩니다.</div>
+      </details>
       <details class="store-photos" data-photo-store="${idx}">
         <summary></summary>
         <div class="photo-editor-list"></div>
@@ -434,7 +457,14 @@ function renderStores(){
         <div class="hint">대표 포함 최대 6장. 선택한 사진과 변경한 순서는 ‘GitHub에 저장’을 누르면 반영됩니다.</div>
       </details>
     `;
+    setupSocialEditor(card.querySelector('.store-social'),s);
     renderPhotoEditor(card.querySelector('.store-photos'),s);
+    card.querySelector('.f-name').onchange = () => {
+      const nextCard = Array.from(tbody.children).find(other =>
+        compareStoreNames(idx, Number(other.querySelector('.f-name').dataset.idx)) < 0
+      ) || null;
+      if (card.nextElementSibling !== nextCard) tbody.insertBefore(card, nextCard);
+    };
     tbody.appendChild(card);
   });
   tbody.querySelectorAll('input[data-f],select[data-f]').forEach(el => {
@@ -465,6 +495,7 @@ function renderStores(){
       const idx = Number(btn.dataset.del);
       data.stores.splice(idx, 1);
       if (pinTargetIdx === idx) pinTargetIdx = null;
+      else if (pinTargetIdx !== null && pinTargetIdx > idx) pinTargetIdx--;
       renderStores();
     };
   });
@@ -482,6 +513,50 @@ function renderStores(){
     };
   });
   renderMapDots();
+}
+
+function setupSocialEditor(panel, store){
+  const selector = panel.querySelector('select');
+  const input = panel.querySelector('input');
+  const remove = panel.querySelector('button[type=button]');
+
+  function refresh(){
+    const id = selector.value;
+    input.value = store.social?.[id] || '';
+    input.setCustomValidity('');
+    remove.hidden = !input.value;
+    const registered = [];
+    STORE_SOCIAL_PLATFORMS.forEach(({id,label}, index) => {
+      const saved = Boolean(store.social?.[id]);
+      selector.options[index].textContent = saved ? label + ' (등록됨)' : label;
+      if (saved) registered.push(label);
+    });
+    panel.querySelector('summary').textContent = registered.length
+      ? 'SNS 링크 · ' + registered.join(', ')
+      : 'SNS 링크';
+  }
+
+  selector.onchange = refresh;
+  input.oninput = () => input.setCustomValidity('');
+  panel.querySelector('form').onsubmit = event => {
+    event.preventDefault();
+    const platform = STORE_SOCIAL_PLATFORMS[selector.selectedIndex];
+    const url = storeSocialUrl(input.value, platform);
+    if (!url) {
+      input.setCustomValidity(platform.label + '의 링크 주소를 입력해주세요.');
+      input.reportValidity();
+      return;
+    }
+    store.social ??= {};
+    store.social[platform.id] = url;
+    refresh();
+  };
+  remove.onclick = () => {
+    delete store.social[selector.value];
+    if (Object.keys(store.social).length === 0) delete store.social;
+    refresh();
+  };
+  refresh();
 }
 
 /* =========================================================
@@ -617,7 +692,7 @@ document.getElementById('addBtn').onclick = () => {
   pinTargetIdx = idx;
   pinHintEl.textContent = '"새 점포" 위치를 아래 지도에서 클릭하세요.';
   renderStores();
-  tbody.lastElementChild && tbody.lastElementChild.querySelector('input').focus();
+  tbody.querySelector(`[data-idx="${idx}"][data-f="name"]`).focus();
   jumpToMapPicker();
 };
 

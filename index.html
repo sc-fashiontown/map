@@ -185,6 +185,8 @@
   .info-row{display:flex;gap:10px;font-size:14px;color:var(--ink);padding:6px 0;align-items:flex-start;}
   .info-row .k{flex:none;width:64px;color:var(--ink-soft);font-weight:600;}
   .sheet-actions{display:flex;gap:8px;margin-top:16px;}
+  .sheet-social{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;}
+  .sheet-social .btn{flex:0 1 auto;min-height:44px;}
   .btn{
     flex:1;text-align:center;padding:12px;border-radius:12px;font-weight:700;font-size:14px;
     border:none;cursor:pointer;text-decoration:none;display:block;
@@ -321,6 +323,7 @@
 
 </div>
 
+<script src="store-social.js"></script>
 <script>
 /* =========================================================
    0) 데이터 로드 (data.json — 관리자 페이지에서 편집)
@@ -804,6 +807,10 @@ function openSheet(id){
   const placeUrl = store.naverUrl && store.naverUrl !== '#' ? store.naverUrl : '';
   const searchUrl = 'https://map.naver.com/p/search/' +
     encodeURIComponent([store.name, store.address].filter(Boolean).join(' '));
+  const socialLinks = STORE_SOCIAL_PLATFORMS.map(platform => {
+    const url = storeSocialUrl(store.social?.[platform.id], platform);
+    return url ? `<a class="btn btn-secondary" href="${escapeText(url)}" target="_blank" rel="noopener noreferrer">${platform.label}</a>` : '';
+  }).join('');
   const cover = store.image
     ? `<button type="button" class="sheet-photo photo-trigger" style="background:${color}" aria-label="대표 사진 크게 보기"><img src="${store.image}" alt="${store.name} 대표 사진"></button>`
     : `<div class="sheet-photo" style="background:${color}">${store.name[0]}</div>`;
@@ -824,6 +831,7 @@ function openSheet(id){
     <div class="sheet-info">
       ${[['주소',store.address],['판매 품목',store.products],['영업시간',store.hours],['휴무일',store.holiday],['전화',store.phone]].filter(([,value])=>value).map(([label,value])=>`<div class="info-row"><div class="k">${label}</div><div>${escapeText(value)}</div></div>`).join('')}
     </div>
+    ${socialLinks ? `<nav class="sheet-social" aria-label="매장 SNS">${socialLinks}</nav>` : ''}
     ${store.gallery?.length ? `<div class="store-gallery" aria-label="추가 매장 사진">${store.gallery.map((src,i)=>`
       <button type="button" class="photo-trigger" aria-label="추가 사진 ${i+1} 크게 보기">
         <img src="${src}" loading="lazy" alt="${store.name} 추가 사진 ${i+1}">

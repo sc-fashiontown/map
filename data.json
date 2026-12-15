@@ -48,9 +48,9 @@
       "description": "바쏘와 바쏘옴므의 남성 정장과 캐주얼을 만나볼 수 있는 매장입니다.",
       "image": "store-photos/store-17-1.webp",
       "address": "경기도 시흥시 수인로3427번길 10",
-      "hours": "",
+      "hours": "10:30~19:00",
       "products": "남성 정장, 셔츠, 재킷",
-      "holiday": ""
+      "holiday": "연중무휴"
     },
     {
       "id": "store-10",
@@ -649,8 +649,8 @@
       "id": "store-33",
       "name": "골프도 시흥점",
       "cat": "golf",
-      "x": 681,
-      "y": 651,
+      "x": 680,
+      "y": 654,
       "phone": "010-7402-8277",
       "naverUrl": "https://map.naver.com/p/entry/place/1828881735",
       "description": "중고 골프클럽과 골프용품을 취급하는 골프도 시흥점입니다.",
